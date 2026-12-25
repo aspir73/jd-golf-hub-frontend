@@ -660,6 +660,8 @@
   .pro-chips { display: flex; flex-wrap: wrap; align-items: center; gap: 5px; margin-top: 7px; }
   .pro-chips button { border: 1px solid transparent; background: #f1efe7; border-radius: 10px; padding: 8px 10px; min-width: 40px; font-size: 13px; font-weight: 700; color: var(--text); cursor: pointer; }
   .pro-chips button.sel { border-color: var(--green); background: #e8f1ea; color: var(--green-dark); }
+  .pro-gps button { font-size: 12px; padding: 6px 9px; }
+  .pro-gps-note { font-size: 11.5px; font-weight: 700; color: var(--green-dark); }
   .pro-chips button.good.sel { background: var(--green); border-color: var(--green); color: #fff; }
   .pro-chips button.bad.sel { border-color: var(--danger); background: #fbeceb; color: var(--danger); }
   .pro-sep { font-size: 11px; color: var(--muted); font-weight: 700; margin: 0 1px 0 4px; }
@@ -1448,6 +1450,12 @@
       <span class="chip" data-slot="evening" onclick="toggleSettingsTimeSlot('evening',this)">저녁 (16시~)</span>
     </div>
     <div class="muted" style="margin-top:4px;">동반예약 비교의 "시간대 선호 점수" 계산에 사용됩니다.</div>
+
+    <div class="muted" style="margin-top:14px; font-size:11px; line-height:1.5;">
+      데이터 출처: 스코어 입력의 GPS 거리 재기에 쓰는 홀·그린 좌표는
+      <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap contributors</a>
+      (<a href="https://opendatacommons.org/licenses/odbl/" target="_blank" rel="noopener">ODbL</a>) 데이터를 바탕으로 합니다.
+    </div>
 
     <div class="dialog-actions">
       <button type="button" class="btn secondary block" onclick="document.getElementById('settingsDialog').close()">닫기</button>
@@ -4913,6 +4921,8 @@ function openHoleEntryForRecord(record, startIndex) {
   // 참고) 필요할 때만 한 번 불러오고, 끝나면 지금 보고 있는 홀의 이력을 다시 그린다.
   if (!scoreCacheLoaded) loadScores().then(() => renderHoleHistory());
   fillHoleEntryDistances(record);
+  proGpsMap = {};
+  loadHoleEntryGeo(record);
 }
 
 // ===== 스코어 입력 중 전반/후반 코스 변경 =====
@@ -5691,6 +5701,120 @@ function proSetFirst(v) { ensurePro(proHole()).putt.first = v === '' ? null : Nu
 function proToggleShortMiss() { const p = ensurePro(proHole()); p.putt.shortMiss = !p.putt.shortMiss; proCommit(); }
 function proAutoScore() { ensurePro(proHole()).manual = false; proCommit(); }
 
+// ===== 프로 모드: 휴대폰 GPS로 샷 거리 재기 (티샷~온그린, 숏게임 제외) =====
+// 샷마다 "시작 위치"를 찍고 공이 있는 곳에서 "공 위치"를 찍으면 두 점의 직선거리가 그 샷의 거리(dist)가 된다.
+// 끝 위치는 다음 샷의 시작 위치로 자동 연결된다. 코스DB에 그린 좌표가 있는 홀은 "핀까지" 거리를 한 번에 잰다(그린 중앙 기준).
+// 위치 좌표는 화면에만 잠시 들고 있고 저장하지 않는다(거리 m만 저장).
+// 그린 좌표: © OpenStreetMap contributors (ODbL)
+const PRO_GPS_MAX_ACC = 30; // 이보다 부정확하면 다시 찍도록 안내(m)
+let proGpsMap = {}; // { 홀 인덱스: { 'tee:0': { start, end } } }
+let holeEntryGeo = {}; // { 홀 번호: { tee, green } } - 코스DB(OSM)에 있을 때만
+let proGpsBusy = false;
+
+const proGpsOk = () => !!navigator.geolocation;
+const proGpsSlot = (sec, i) => { const m = (proGpsMap[currentHoleIndex] ||= {}); return (m[`${sec}:${i}`] ||= { start: null, end: null }); };
+const proGreenGeo = () => holeEntryGeo[proHole()?.no]?.green || null;
+
+function proGetPosition() {
+  return new Promise((resolve, reject) => {
+    navigator.geolocation.getCurrentPosition(
+      (p) => resolve({ lat: p.coords.latitude, lon: p.coords.longitude, acc: Math.round(p.coords.accuracy) }),
+      (e) => reject(new Error(e.code === 1 ? '위치 권한을 허용해 주세요' : '위치를 가져오지 못했어요. 하늘이 트인 곳에서 다시 눌러 주세요')),
+      { enableHighAccuracy: true, timeout: 12000, maximumAge: 0 },
+    );
+  });
+}
+
+async function proGpsMark(kind, sec, i) {
+  if (proGpsBusy) return;
+  proGpsBusy = true;
+  showToast('위치 확인 중...');
+  try {
+    const pos = await proGetPosition();
+    if (pos.acc > PRO_GPS_MAX_ACC) { showToast(`GPS 정확도가 낮아요 (±${pos.acc}m). 잠시 후 다시 눌러 주세요`); return; }
+    const slot = proGpsSlot(sec, i);
+    const s = proShot(sec, i);
+    if (kind === 'start') {
+      // 시작 위치는 화면에만 둔다 - 저장할 값(dist)이 안 바뀌므로 자동저장(KV 쓰기)을 일으키지 않는다
+      slot.start = pos; slot.end = null;
+      renderCurrentHole();
+      showToast(`시작 위치 저장 (±${pos.acc}m)`);
+      return;
+    } else if (kind === 'end') {
+      if (!slot.start) return;
+      slot.end = pos;
+      s.dist = Math.max(1, Math.round(haversineKm(slot.start.lat, slot.start.lon, pos.lat, pos.lon) * 1000));
+      s.distSet = true;
+      // 다음 샷(숏게임 제외)의 시작 위치로 자동 연결
+      const order = [['tee', 0], ...ensurePro(proHole()).fw.map((_, k) => ['fw', k]), ...ensurePro(proHole()).ap.map((_, k) => ['ap', k])];
+      const at = order.findIndex(([a, b]) => a === sec && b === i);
+      const nx = order[at + 1];
+      if (nx) { const ns = proGpsSlot(nx[0], nx[1]); ns.start = pos; ns.end = null; }
+    } else if (kind === 'pin') {
+      const g = proGreenGeo();
+      if (!g) return;
+      slot.start = pos; slot.end = null;
+      s.dist = Math.max(1, Math.round(haversineKm(pos.lat, pos.lon, g.lat, g.lon) * 1000));
+      s.distSet = true;
+    }
+    proCommit();
+    showToast(`${s.dist}m 측정 (±${pos.acc}m)`);
+  } catch (e) {
+    showToast(e.message);
+  } finally {
+    proGpsBusy = false;
+  }
+}
+
+function proGpsReset(sec, i) { const m = proGpsMap[currentHoleIndex]; if (m) delete m[`${sec}:${i}`]; renderCurrentHole(); }
+
+/** 샷 카드 안의 거리 재기 줄. 숏게임(sc)은 GPS 오차(3~10m)가 거리보다 커서 제외한다. */
+function proGpsRow(sec, i) {
+  if (sec === 'sc' || !proGpsOk()) return '';
+  const slot = proGpsMap[currentHoleIndex]?.[`${sec}:${i}`];
+  const a = `'${sec}',${i}`;
+  const green = sec !== 'tee' || proHole()?.par === 3 ? proGreenGeo() : null;
+  let html = '';
+  if (!slot?.start) {
+    html += `<button type="button" onclick="proGpsMark('start',${a})">📍 여기서 칠게요</button>`;
+  } else if (!slot.end) {
+    html += `<span class="pro-gps-note">시작 ✓ ±${slot.start.acc}m</span><button type="button" class="sel" onclick="proGpsMark('end',${a})">📍 공 위치 찍기</button><button type="button" onclick="proGpsReset(${a})">다시</button>`;
+  } else {
+    html += `<span class="pro-gps-note">📏 GPS 측정 완료</span><button type="button" onclick="proGpsReset(${a})">다시</button>`;
+  }
+  if (green && !slot?.end) html += `<button type="button" onclick="proGpsMark('pin',${a})">🎯 핀까지 재기</button>`;
+  return `<div class="pro-chips pro-gps">${html}</div>`;
+}
+
+/** 거리 선택 목록에 없는 측정값(예: 213m)도 선택돼 보이도록 끼워 넣는다. */
+function proDistOpts(opts, val) {
+  if (val == null || opts.some(([v]) => String(v) === String(val))) return opts;
+  return [...opts, [val, `${val}m`]].sort((x, y) => x[0] - y[0]);
+}
+
+/** 라운드 시작/이어하기 때 코스DB에서 홀별 그린 좌표를 불러온다(서브코스 이름·홀 번호로 맞춤). 실패해도 입력은 그대로. */
+const holeGeoCache = new Map(); // 코스명+서브코스 → { 홀 번호: geo } - 같은 앱 세션에서 라운드를 다시 열어도 D1을 또 읽지 않는다
+async function loadHoleEntryGeo(record) {
+  holeEntryGeo = {};
+  const cacheKey = `${record.courseName}|${record.outCourseName || ''}|${record.inCourseName || ''}`;
+  if (holeGeoCache.has(cacheKey)) { holeEntryGeo = holeGeoCache.get(cacheKey); return; }
+  try {
+    const { courseInfo } = await api(`/api/course-info?courseName=${encodeURIComponent(record.courseName)}`);
+    if (!courseInfo?.subCourses?.length || holeEntryRecordId !== record.id) return;
+    const findSc = (name) => courseInfo.subCourses.find((sc) => normalizeSubCourseToken(sc.name) === normalizeSubCourseToken(name));
+    const outSc = findSc(record.outCourseName) || (courseInfo.subCourses.length === 1 ? courseInfo.subCourses[0] : null);
+    const inSc = record.inCourseName ? findSc(record.inCourseName) : null;
+    for (const h of holeEntryHoles) {
+      const useOut = h.no <= (outSc?.holes.length || 9) || !inSc;
+      const sc = useOut ? outSc : inSc;
+      const src = sc?.holes[useOut ? h.no - 1 : h.no - 1 - (outSc?.holes.length || 9)];
+      if (src?.geo?.green) holeEntryGeo[h.no] = src.geo;
+    }
+    holeGeoCache.set(cacheKey, holeEntryGeo);
+    if (Object.keys(holeEntryGeo).length && holeEntryMode === 'pro') renderCurrentHole();
+  } catch { /* 부가기능 */ }
+}
+
 function proSelectHtml(cls, opts, val, onchange, placeholder, disabled) {
   return `<select class="pro-sel ${cls}" ${disabled ? 'disabled' : ''} onchange="${onchange}">` +
     (placeholder != null ? `<option value="">${placeholder}</option>` : '') +
@@ -5710,10 +5834,11 @@ function proShotCard(sec, i, s, cfg) {
     <div class="pro-shot-head">
       ${cfg.idx ? `<span class="pro-idx">${cfg.idx}</span>` : ''}
       ${proSelectHtml('club', PRO_CLUBS.map((c) => [c, c]), s.club, `proSetClub(${a},this.value)`)}
-      ${cfg.dist ? proSelectHtml('', cfg.dist.opts, s.dist, `proSetDist(${a},this.value)`, cfg.dist.ph) : ''}
+      ${cfg.dist ? proSelectHtml('', proDistOpts(cfg.dist.opts, s.dist), s.dist, `proSetDist(${a},this.value)`, cfg.dist.ph) : ''}
       ${!cfg.from && s.lie ? `<span class="pro-lie" title="직전 샷 결과로 자동 판정">${PRO_LIE_LABEL[s.lie]}에서</span>` : ''}
       ${cfg.removable ? `<button type="button" class="pro-x" title="이 샷 삭제" onclick="proRemove(${a})">✕</button>` : ''}
     </div>
+    ${proGpsRow(sec, i)}
     ${fromChips}
     <div class="pro-chips">
       ${(cfg.good || []).map(([v, l]) => chip(v, l, 'good')).join('')}
