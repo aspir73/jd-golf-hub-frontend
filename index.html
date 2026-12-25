@@ -718,6 +718,40 @@
   .pw-save { width: 100%; height: 50px; margin-top: 6px; border: none; border-radius: 14px; background: var(--green); color: #fff; font-size: 16px; font-weight: 800; cursor: pointer; }
   .pw-save:disabled { background: #c9d3cc; cursor: default; }
   .pw-link { border: none; background: none; color: var(--accent); font-size: 12px; font-weight: 800; padding: 6px 2px; cursor: pointer; }
+  /* 프로 모드 "결과만" 화면: 큰 버튼 · 자동값 한 줄 · 트러블 접기 · 되돌리기 */
+  .pq-bar { display: flex; align-items: center; gap: 8px; margin-top: 6px; flex-wrap: wrap; }
+  .pq-seg { display: inline-flex; background: #eef0ee; border-radius: 10px; padding: 3px; }
+  .pq-seg button { border: none; background: none; padding: 6px 12px; border-radius: 8px; font-size: 13px; font-weight: 700; color: var(--muted); cursor: pointer; min-height: 32px; }
+  .pq-seg button.active { background: #fff; color: var(--text); box-shadow: 0 1px 3px rgba(0,0,0,.15); }
+  .pq-adv { font-size: 12px; font-weight: 700; color: var(--muted); display: inline-flex; align-items: center; gap: 4px; }
+  .pq-fill { margin-left: auto; border: none; border-radius: 999px; background: #fbf0e0; color: #9a5410; font-size: 12px; font-weight: 800; padding: 7px 12px; cursor: pointer; min-height: 32px; }
+  .pq-q { margin-top: 12px; display: flex; flex-direction: column; } .pq-q small { font-size: 12px; font-weight: 700; color: var(--muted); } .pq-q b { font-size: 24px; font-weight: 800; line-height: 1.25; }
+  .pq-auto { width: 100%; margin-top: 8px; min-height: 48px; box-sizing: border-box; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding: 6px 14px; border-radius: 14px; background: #fff; border: 1px solid #d6d2c3; font-size: 15px; font-weight: 700; color: var(--text); cursor: pointer; text-align: left; }
+  .pq-auto i { font-style: normal; background: var(--green); color: #fff; border-radius: 6px; padding: 1px 6px; font-size: 10px; font-weight: 700; }
+  .pq-auto em { font-style: normal; font-size: 11.5px; font-weight: 600; color: var(--muted); flex-basis: 100%; }
+  .pq-auto u { margin-left: auto; text-decoration: none; font-size: 13px; font-weight: 600; color: var(--muted); }
+  .pq-btn { min-height: 76px; font-size: 20px; font-weight: 800; border-radius: 18px; border: 2px solid #1d2a22; }
+  .pq-btn.go { border-color: var(--green); }
+  .pq-btn.pq-tall { min-height: 92px; font-size: 26px; }
+  .pq-btn.pq-pen { min-height: 60px; font-size: 16px; border-width: 1.5px; }
+  .pq-btn.pq-soft { min-height: 56px; font-size: 15px; border: 1.5px solid #d6d2c3; }
+  .pq-more { width: 100%; margin-top: 8px; min-height: 52px; border-radius: 14px; border: 1.5px solid #d6d2c3; background: #fff; color: var(--text); font-size: 14px; font-weight: 700; cursor: pointer; }
+  .pq-more.on { background: #fff7ed; border-color: #e5c9a8; color: #9a3412; }
+  .pq-key { min-height: 96px; font-size: 38px; border-radius: 18px; border: 2px solid #1d2a22; }
+  .pq-key small { font-size: 12px; }
+  .pq-undo { position: relative; margin-top: 8px; border-radius: 14px; background: #1d2a22; color: #fff; padding: 10px 12px; display: flex; align-items: center; gap: 10px; font-size: 14px; font-weight: 700; overflow: hidden; }
+  .pq-undo span { flex: 1; } .pq-undo button { border: none; background: none; color: #cfe8d6; font-size: 14px; font-weight: 800; min-height: 40px; padding: 0 6px; cursor: pointer; }
+  .pq-undo i { position: absolute; left: 0; bottom: 0; height: 3px; background: #8fd0a3; animation: pqCount 5s linear forwards; }
+  @keyframes pqCount { from { width: 100%; } to { width: 0; } }
+  @media (prefers-reduced-motion: reduce) { .pq-undo i { animation: none; width: 100%; } }
+  .cs-row { display: flex; align-items: center; gap: 8px; min-height: 46px; border-bottom: 1px solid #ebe8dc; } .cs-row.off { opacity: .45; }
+  .cs-row .cs-n { width: 44px; font-weight: 800; } .cs-row b { width: 58px; text-align: center; font-size: 16px; } .cs-row b small { font-size: 11px; color: var(--muted); }
+  .cs-row button { width: 36px; height: 36px; border: none; border-radius: 10px; background: #f1efe7; font-size: 17px; font-weight: 700; cursor: pointer; }
+  .cs-row .cs-on { margin-left: auto; font-size: 12px; font-weight: 700; color: var(--muted); display: inline-flex; align-items: center; gap: 4px; }
+  .pf-card { background: #fff; border: 1px solid #e2ded0; border-radius: 14px; padding: 12px; margin-top: 10px; }
+  .pf-card .pf-t { font-size: 12px; font-weight: 700; color: var(--muted); } .pf-card .pf-q { font-size: 15px; font-weight: 800; margin: 3px 0 8px; }
+  .pf-card .pf-b { display: flex; flex-wrap: wrap; gap: 6px; } .pf-card .pf-b button { min-height: 44px; border-radius: 12px; border: 1px solid #d6d2c3; background: #f1efe7; font-size: 14px; font-weight: 700; padding: 0 14px; cursor: pointer; }
+  .pf-card .pf-b button.p { background: var(--green); border-color: var(--green); color: #fff; } .pf-card .pf-b button.skip { background: none; border-color: transparent; color: var(--muted); }
   .pw-edit { margin-top: 10px; border: 2px solid var(--green); border-radius: 14px; padding: 8px 10px 10px; background: #fff; }
   .pw-edit-head { display: flex; align-items: center; justify-content: space-between; font-size: 14px; font-weight: 800; }
   .pw-edit .pro-shot { border: none; padding: 0; background: none; }
@@ -1430,6 +1464,18 @@
   </div>
 </header>
 
+<dialog id="proFillDialog">
+  <div class="dialog-inner">
+    <h2 style="margin-top:0;">빠진 정보 채우기</h2>
+    <div class="muted" id="proFillSub"></div>
+    <div id="proFillBody"></div>
+    <div class="dialog-actions">
+      <button type="button" class="btn block" onclick="proFillAll()">추천값으로 모두 채우기</button>
+      <button type="button" class="btn secondary block" onclick="document.getElementById('proFillDialog').close()">닫기</button>
+    </div>
+  </div>
+</dialog>
+
 <dialog id="settingsDialog">
   <div class="dialog-inner">
     <h2 style="margin-top:0;">⚙️ 설정</h2>
@@ -1450,6 +1496,15 @@
       <span class="chip" data-slot="evening" onclick="toggleSettingsTimeSlot('evening',this)">저녁 (16시~)</span>
     </div>
     <div class="muted" style="margin-top:4px;">동반예약 비교의 "시간대 선호 점수" 계산에 사용됩니다.</div>
+
+    <label style="margin-top:14px;">내 클럽 거리 (캐리 평균, m)</label>
+    <div class="muted" style="margin-bottom:4px;">프로 모드에서 거리를 재면 가장 가까운 클럽이 자동으로 선택돼요. 안 쓰는 클럽은 "사용"을 끄세요.</div>
+    <div id="settings-clubs"></div>
+    <label class="pq-adv" style="margin-top:8px;"><input type="checkbox" id="settings-club-auto" onchange="proBagAuto(this.checked)"> 라운드 기록으로 자동 보정 (최근 기록의 중앙값)</label>
+    <div style="display:flex; gap:6px; margin-top:6px;">
+      <button type="button" class="btn secondary" onclick="proBagCalibrate(false)">지금 기록으로 보정</button>
+      <button type="button" class="btn secondary" onclick="proBagReset()">기본값으로</button>
+    </div>
 
     <div class="muted" style="margin-top:14px; font-size:11px; line-height:1.5;">
       데이터 출처: 스코어 입력의 GPS 거리 재기에 쓰는 홀·그린 좌표는
@@ -4922,7 +4977,9 @@ function openHoleEntryForRecord(record, startIndex) {
   if (!scoreCacheLoaded) loadScores().then(() => renderHoleHistory());
   fillHoleEntryDistances(record);
   proGpsMap = {};
+  proUndo = null;
   loadHoleEntryGeo(record);
+  proBagInit();
 }
 
 // ===== 스코어 입력 중 전반/후반 코스 변경 =====
@@ -5674,7 +5731,7 @@ function proSetRes(sec, i, v) {
   proSyncHoled(proHole().pro, wasHoled, s);
   proCommit();
 }
-function proSetClub(sec, i, v) { proShot(sec, i).club = v; proCommit(); }
+function proSetClub(sec, i, v) { const sl = proGpsSlot(sec, i); sl.clubManual = true; sl.clubAuto = false; proShot(sec, i).club = v; proCommit(); }
 function proSetDist(sec, i, v) { const s = proShot(sec, i); s.dist = v === '' ? null : Number(v); s.distSet = true; proCommit(); } // distSet: 기본 거리가 아니라 직접 고른 값(리포트 평균 거리에만 사용)
 /** OB는 OB티 진행 기준 2벌타를 기본으로 넣는다(패널티 −/＋로 조정 가능). */
 function proToggle(sec, i, f) {
@@ -5690,7 +5747,8 @@ function proSetPuttField(f, v) { const pt = ensurePro(proHole()).putt; pt[f] = p
 function proPen(sec, i, d) { const s = proShot(sec, i); s.pen = Math.min(5, Math.max(0, (s.pen || 0) + d)); proCommit(); }
 function proAdd(sec) { const p = ensurePro(proHole()); if (p[sec].length < 6) p[sec].push(proNewShot(PRO_DEFAULT_CLUB[sec], PRO_DEFAULT_DIST[sec] ?? null)); proCommit(); }
 function proRemove(sec, i) { ensurePro(proHole())[sec].splice(i, 1); proCommit(); }
-function proSetPutts(n) {
+function proSetPutts(n) { return proWithAutoAdvance(() => proSetPuttsRaw(n)); }
+function proSetPuttsRaw(n) {
   const p = ensurePro(proHole());
   p.putt.n = p.putt.n === n ? null : n;
   if (!p.putt.n) { p.putt.first = null; p.putt.shortMiss = false; p.putt.slope = null; }
@@ -5700,6 +5758,227 @@ function proSetPutts(n) {
 function proSetFirst(v) { ensurePro(proHole()).putt.first = v === '' ? null : Number(v); proCommit(); }
 function proToggleShortMiss() { const p = ensurePro(proHole()); p.putt.shortMiss = !p.putt.shortMiss; proCommit(); }
 function proAutoScore() { ensurePro(proHole()).manual = false; proCommit(); }
+
+// ===== 프로 모드 개선: 입력 깊이(결과만/상세) · 내 클럽 거리와 클럽 자동 선택 · 자동 이동+되돌리기 · 빠진 정보 채우기 =====
+// 플레이 중에는 "결과만" 화면(큰 버튼 · 자동값 한 줄 · 트러블은 접어 둠)으로 1탭 기록하고, 클럽·거리·미스 원인 같은 상세는 나중에 "채우기"에서 보강한다.
+// 저장 데이터(pro 샷 필드)는 그대로라 통계·리포트는 영향이 없다. 입력 깊이/자동 이동은 이 기기(localStorage)에만 저장해 KV 쓰기를 늘리지 않는다.
+let proDepth = 'result'; // 'result' 결과만 | 'full' 상세(기존 화면)
+let proAutoAdv = true;
+try { const d = localStorage.getItem('proDepth'); if (d === 'full' || d === 'result') proDepth = d; if (localStorage.getItem('proAutoAdv') === '0') proAutoAdv = false; } catch {}
+let proTroubleKey = null; // 트러블 칸이 펼쳐진 단계 'sec:i'
+let proQuickEditKey = null; // 클럽·거리 수정 칸이 펼쳐진 단계
+let proUndo = null; // { idx, snap, until, label }
+let proAdvTimer = null;
+let proUndoTimer = null;
+function setProDepth(v) { proDepth = v; try { localStorage.setItem('proDepth', v); } catch {} renderCurrentHole(); }
+function setProAutoAdv(on) { proAutoAdv = on; try { localStorage.setItem('proAutoAdv', on ? '1' : '0'); } catch {} renderCurrentHole(); }
+
+// --- 내 클럽 거리(내 백) ---
+const PRO_DEFAULT_CLUB_DIST = { DR: 220, W3: 195, U3: 180, I4: 170, I5: 160, I6: 150, I7: 140, I8: 130, I9: 120, P: 110, W52: 95, W56: 80, W58: 65 };
+let proBag = { dist: {}, off: [], auto: false };
+try { const b = JSON.parse(localStorage.getItem('proBag') || 'null'); if (b && typeof b === 'object') proBag = { dist: b.dist || {}, off: b.off || [], auto: !!b.auto }; } catch {}
+let proBagCalibrated = false;
+let proBagTimer = null;
+const proClubDist = (c) => proBag.dist[c] ?? PRO_DEFAULT_CLUB_DIST[c];
+const proClubOn = (c) => !proBag.off.includes(c);
+const proClubList = (cur) => PRO_CLUBS.filter((c) => proClubOn(c) || c === cur);
+
+/** 측정한 거리(m)와 평균 거리가 가장 가까운 클럽. 같은 차이면 긴 클럽. */
+function proSuggestClub(dist) {
+  if (dist == null) return null;
+  let best = null;
+  for (const c of PRO_CLUBS) {
+    if (!proClubOn(c)) continue;
+    const abs = Math.abs(proClubDist(c) - dist);
+    if (!best || abs < best.abs || (abs === best.abs && proClubDist(c) > proClubDist(best.club))) best = { club: c, abs, diff: dist - proClubDist(c) };
+  }
+  return best;
+}
+/** GPS로 잰 거리로 클럽을 자동 선택한다(직접 고른 클럽은 덮어쓰지 않는다). */
+function proAutoClub(s, slot) {
+  slot.measured = true;
+  const sg = proSuggestClub(s.dist);
+  if (sg && !slot.clubManual) { s.club = sg.club; slot.clubAuto = true; }
+}
+function proClubHint(s) {
+  if (!s.club || s.dist == null || !s.distSet) return '';
+  const d = s.dist - proClubDist(s.club);
+  return `내 ${s.club} 평균 ${proClubDist(s.club)}m · ${d === 0 ? '같음' : `${d > 0 ? '+' : '−'}${Math.abs(d)}m`}`;
+}
+function proBagSave() {
+  try { localStorage.setItem('proBag', JSON.stringify(proBag)); } catch {}
+  clearTimeout(proBagTimer);
+  // 서버(설정)에는 1.5초 뒤 한 번만 저장한다 - 스테퍼를 여러 번 눌러도 KV 쓰기는 1회
+  proBagTimer = setTimeout(() => { api('/api/settings', { method: 'PUT', body: JSON.stringify({ clubBag: proBag }) }).then((r) => { settingsCache = r; }).catch(() => {}); }, 1500);
+}
+function proBagFromServer(b) {
+  if (b && b.dist) { proBag = { dist: b.dist, off: b.off || [], auto: !!b.auto }; try { localStorage.setItem('proBag', JSON.stringify(proBag)); } catch {} }
+  renderClubSettings();
+}
+function proBagInit() {
+  if (!settingsLoaded) loadSettings();
+  if (proBag.auto && !proBagCalibrated) proBagCalibrate(true);
+}
+function renderClubSettings() {
+  const el = document.getElementById('settings-clubs');
+  if (!el) return;
+  el.innerHTML = PRO_CLUBS.map((c) => {
+    const on = proClubOn(c);
+    return `<div class="cs-row${on ? '' : ' off'}"><span class="cs-n">${c}</span><button type="button" aria-label="${c} 5m 줄이기" onclick="proBagStep('${c}',-5)">−</button><b>${proClubDist(c)}<small>m</small></b><button type="button" aria-label="${c} 5m 늘리기" onclick="proBagStep('${c}',5)">＋</button><label class="cs-on"><input type="checkbox" ${on ? 'checked' : ''} onchange="proBagToggle('${c}',this.checked)">사용</label></div>`;
+  }).join('');
+  const a = document.getElementById('settings-club-auto');
+  if (a) a.checked = proBag.auto;
+}
+function proBagStep(c, d) { proBag.dist[c] = Math.min(350, Math.max(20, proClubDist(c) + d)); proBagSave(); renderClubSettings(); }
+function proBagToggle(c, on) { proBag.off = on ? proBag.off.filter((x) => x !== c) : [...new Set([...proBag.off, c])]; proBagSave(); renderClubSettings(); }
+function proBagReset() { proBag = { dist: {}, off: [], auto: false }; proBagSave(); renderClubSettings(); showToast('클럽 거리를 기본값으로 되돌렸어요'); }
+function proBagAuto(on) { proBag.auto = on; proBagSave(); if (on) proBagCalibrate(false); }
+/** 지난 라운드에서 직접 잰(고른) 거리의 중앙값으로 클럽별 평균을 맞춘다 - 클럽당 3개 이상 기록이 있을 때만. */
+async function proBagCalibrate(silent) {
+  try { if (!scoreCacheLoaded) await loadScores(); } catch { /* 아래에서 빈 기록으로 처리 */ }
+  const by = {};
+  [...scoreCache].sort((a, b) => (b.date || '').localeCompare(a.date || '')).forEach((sc) => (sc.holes || []).forEach((h) => {
+    const p = h.pro;
+    if (!p) return;
+    [p.tee, ...(p.fw || []), ...(p.ap || [])].forEach((s) => {
+      if (!s || !s.club || !s.distSet || s.dist == null || s.ob || s.hz || ['short', 'long', 'out'].includes(s.res)) return;
+      const arr = (by[s.club] ||= []);
+      if (arr.length < 10) arr.push(s.dist);
+    });
+  }));
+  let n = 0;
+  for (const [c, arr] of Object.entries(by)) {
+    if (arr.length < 3) continue;
+    const sorted = [...arr].sort((a, b) => a - b);
+    proBag.dist[c] = sorted[Math.floor(sorted.length / 2)];
+    n++;
+  }
+  proBagCalibrated = true;
+  if (n) { proBagSave(); renderClubSettings(); }
+  if (!silent) showToast(n ? `${n}개 클럽 거리를 기록으로 보정했어요` : '보정할 기록이 아직 부족해요 (클럽당 3개 이상 필요)');
+}
+
+// --- 결과만 화면 ---
+function proTopBarHtml() {
+  const n = proFillItems().length;
+  return `<div class="pq-bar"><div class="pq-seg"><button type="button" class="${proDepth === 'result' ? 'active' : ''}" onclick="setProDepth('result')">결과만</button><button type="button" class="${proDepth === 'full' ? 'active' : ''}" onclick="setProDepth('full')">상세</button></div>`
+    + (proDepth === 'result' ? `<label class="pq-adv"><input type="checkbox" ${proAutoAdv ? 'checked' : ''} onchange="setProAutoAdv(this.checked)">자동 이동</label>` : '')
+    + (n ? `<button type="button" class="pq-fill" onclick="openProFill()">채우기 ${n}</button>` : '') + '</div>';
+}
+function proToggleTrouble(key) { proTroubleKey = proTroubleKey === key ? null : key; renderCurrentHole(); }
+function proQuickEditToggle(key) { proQuickEditKey = proQuickEditKey === key ? null : key; renderCurrentHole(); }
+
+function proQuickStepHtml(h, f) {
+  const { sec, i, s, kind, no } = f.cur;
+  const a = `'${sec}',${i}`;
+  const key = `${sec}:${i}`;
+  const title = { drive: '티샷, 어땠어요?', fw: '세컨드 샷, 어땠어요?', green: sec === 'tee' ? '티샷, 그린에 올렸나요?' : '그린에 올랐나요?', sc: '어프로치, 어땠어요?' }[kind];
+  const slot = proGpsMap[currentHoleIndex]?.[key];
+  const hint = proClubHint(s);
+  const open = proQuickEditKey === key;
+  const distCfg = { drive: PRO_DIST_OPTS.drive, fw: PRO_DIST_OPTS.fairway, green: PRO_DIST_OPTS.pin, sc: PRO_DIST_OPTS.scramble }[kind];
+  let html = `<div class="pq-q"><small>${no}타째</small><b>${title}</b></div>`;
+  html += `<button type="button" class="pq-auto" onclick="proQuickEditToggle('${key}')"><span>${s.club || '클럽'} · ${s.dist != null ? `${s.dist}m` : '거리 미입력'}</span>${slot?.clubAuto ? '<i>클럽 자동</i>' : ''}${slot?.measured ? '<i>GPS</i>' : ''}<u>수정 ›</u>${hint ? `<em>${hint}</em>` : ''}</button>`;
+  if (open) html += `<div class="pw-q-sel" style="margin-top:6px">${proSelectHtml('club', proClubList(s.club).map((c) => [c, c]), s.club, `proSetClub(${a},this.value)`)}${proSelectHtml('', distCfg, s.dist, `proSetDist(${a},this.value)`, '거리')}</div>`;
+  html += proGpsRow(sec, i);
+  const qb = (v, label, cls, sub) => `<button type="button" class="pw-btn pq-btn ${cls || ''}" onclick="proOutcome(${a},'${v}')">${label}${sub ? `<small>${sub}</small>` : ''}</button>`;
+  const tOpen = proTroubleKey === key;
+  const tBtn = `<button type="button" class="pq-more${tOpen ? ' on' : ''}" onclick="proToggleTrouble('${key}')">트러블 · 벙커 OB 해저드 ${tOpen ? '▲' : '▾'}</button>`;
+  const tGrid = tOpen ? `<div class="pw-grid3">${qb('bunker', '벙커', 'bad pq-pen')}${qb('hz', '해저드', 'bad pq-pen', '+1벌타')}${qb('ob', 'OB', 'bad pq-pen', '+2벌타')}</div>` : '';
+  if (kind === 'drive') {
+    html += `<div style="margin-top:10px">${qb('fairway', '페어웨이', 'go pq-tall')}</div><div class="pw-grid2">${qb('left', '← 좌측', 'rough')}${qb('right', '우측 →', 'rough')}</div>${tBtn}${tGrid}`;
+  } else if (kind === 'fw') {
+    html += `<div class="pw-grid2" style="margin-top:10px">${qb('fairway', '페어웨이', 'go')}${qb('twoOn', '투온', 'go', '바로 퍼팅')}</div><div class="pw-grid2">${qb('left', '← 좌측', 'rough')}${qb('right', '우측 →', 'rough')}</div>${tBtn}${tGrid}`;
+  } else if (kind === 'green') {
+    html += `<div style="margin-top:10px">${qb('green', '온그린', 'go pq-tall', '→ 퍼팅')}</div><div class="pw-grid2">${qb('short', '↓ 짧게', '')}${qb('long', '↑ 길게', '')}</div><div class="pw-grid2">${qb('left', '← 좌측', '')}${qb('right', '우측 →', '')}</div>`
+      + `<div class="pw-grid2">${qb('holed', sec === 'tee' ? '홀인원' : '샷 이글', 'pq-soft', '홀인')}<button type="button" class="pq-more${tOpen ? ' on' : ''}" style="margin-top:7px" onclick="proToggleTrouble('${key}')">트러블 ${tOpen ? '▲' : '▾'}</button></div>${tGrid}`;
+  } else {
+    const lie = s.from || s.lie;
+    html += `<div class="pro-chips"><span class="pro-lb">시작 라이</span>${[['rough', '러프'], ['bunker', '벙커'], ['fringe', '프린지'], ['fairway', '페어웨이']].map(([v, l]) =>
+      `<button type="button" class="${lie === v ? 'sel' : ''}" onclick="proSetFrom(${a},'${v}')">${l}${!s.from && s.lie === v ? ' (자동)' : ''}</button>`).join('')}</div>`;
+    html += `<div style="margin-top:10px">${qb('green', '온그린', 'go pq-tall', `${no}타 · 다음은 퍼팅 ›`)}</div><div class="pw-grid2">${qb('out', '그린 밖', 'pq-soft', '숏게임 한 번 더')}${qb('holed', '칩인 ⛳', 'pq-soft', '홀 끝')}</div>${tBtn}${tGrid}`;
+  }
+  return html;
+}
+
+// --- 홀 완료 → 다음 홀 자동 이동 + 5초 되돌리기 ---
+/** 입력 한 번(퍼트 수·칩인 등)으로 홀이 완성되면 잠시 뒤 다음 홀로 넘어가고, 5초 안에 되돌릴 수 있다. 상세 모드에서는 끈다. */
+function proWithAutoAdvance(fn) {
+  if (!(holeEntryMode === 'pro' && proDepth === 'result' && proAutoAdv)) return fn();
+  const idx = currentHoleIndex;
+  const snap = JSON.parse(JSON.stringify(holeEntryHoles[idx]));
+  const was = proFlow(holeEntryHoles[idx]).complete;
+  fn();
+  const now = proFlow(holeEntryHoles[idx]).complete;
+  if (!now || was) return;
+  clearTimeout(proAdvTimer);
+  proAdvTimer = setTimeout(() => {
+    if (currentHoleIndex !== idx) return;
+    const h = holeEntryHoles[idx];
+    if (idx >= holeEntryHoles.length - 1) { showToast('마지막 홀이에요. 🏁 라운드 종료를 눌러주세요'); return; }
+    proUndo = { idx, snap, until: Date.now() + 5000, label: `${h.no}H ${h.score != null ? `${holeScoreTerm(h.par, h.score)} · ${h.score}타 ` : ''}저장됨` };
+    goToHole(idx + 1);
+    clearTimeout(proUndoTimer);
+    proUndoTimer = setTimeout(() => { proUndo = null; if (holeEntryMode === 'pro' && document.getElementById('holeEntryDialog').open) renderCurrentHole(); }, 5000);
+  }, 650);
+}
+const proUndoBarHtml = () => (proUndo && Date.now() < proUndo.until
+  ? `<div class="pq-undo"><span>✓ ${proUndo.label}</span><button type="button" onclick="proUndoRun()">되돌리기</button><i></i></div>` : '');
+function proUndoRun() {
+  if (!proUndo) return;
+  const u = proUndo;
+  proUndo = null;
+  clearTimeout(proUndoTimer);
+  holeEntryHoles[u.idx] = u.snap;
+  goToHole(u.idx);
+  showToast('되돌렸어요');
+}
+
+// --- 라운드 후 "빠진 정보 채우기" ---
+// 대상: ① 거리를 직접 재거나 고른 샷인데 내 클럽 거리 기준 클럽이 다른 경우(클럽 확인) ② 미스인데 원인이 비어 있는 샷. 건너뛴 샷(fillDone)은 제외.
+function proFillItems() {
+  const out = [];
+  holeEntryHoles.forEach((h, hi) => {
+    const p = h.pro;
+    if (!p) return;
+    const shots = [['tee', 0, p.tee], ...(p.fw || []).map((s, i) => ['fw', i, s]), ...(p.ap || []).map((s, i) => ['ap', i, s]), ...(p.sc || []).map((s, i) => ['sc', i, s])];
+    for (const [sec, i, s] of shots) {
+      if (!s || !proShotCounted(s) || s.fillDone) continue;
+      const sg = sec !== 'sc' && s.distSet && s.dist != null ? proSuggestClub(s.dist) : null;
+      const needClub = !!(sg && sg.club !== s.club && !s.clubOk);
+      const needCause = proIsMiss(s) && !s.cause;
+      if (needClub || needCause) out.push({ hi, sec, i, s, h, sg, needClub, needCause });
+    }
+  });
+  return out;
+}
+const proFillShot = (hi, sec, i) => { const p = holeEntryHoles[hi].pro; return sec === 'tee' ? p.tee : p[sec][i]; };
+function proFillTouch(hi) { applyPro(holeEntryHoles[hi]); scheduleHoleEntryAutosave(); renderProFill(); renderCurrentHole(); }
+function proFillClub(hi, sec, i, club) { const s = proFillShot(hi, sec, i); if (club) s.club = club; s.clubOk = true; proFillTouch(hi); }
+function proFillCause(hi, sec, i, v) { const s = proFillShot(hi, sec, i); s.cause = s.cause === v ? null : v; proFillTouch(hi); }
+function proFillSkip(hi, sec, i) { proFillShot(hi, sec, i).fillDone = true; proFillTouch(hi); }
+function proFillAll() {
+  const items = proFillItems().filter((it) => it.needClub);
+  items.forEach((it) => { it.s.club = it.sg.club; it.s.clubOk = true; });
+  new Set(items.map((it) => it.hi)).forEach((hi) => applyPro(holeEntryHoles[hi]));
+  if (items.length) scheduleHoleEntryAutosave();
+  renderProFill(); renderCurrentHole();
+  showToast(items.length ? `클럽 ${items.length}건을 추천값으로 채웠어요 (미스 원인은 직접 골라 주세요)` : '자동으로 채울 항목이 없어요');
+}
+function openProFill() { renderProFill(); const d = document.getElementById('proFillDialog'); if (!d.open) d.showModal(); }
+function renderProFill() {
+  const items = proFillItems();
+  document.getElementById('proFillSub').textContent = items.length ? `${items.length}개 샷 · 대부분 1탭이에요. 안 채워도 스코어에는 영향이 없어요.` : '';
+  document.getElementById('proFillBody').innerHTML = items.length ? items.map((it) => {
+    const a = `${it.hi},'${it.sec}',${it.i}`;
+    let body = '';
+    if (it.needClub) body += `<div class="pf-q">클럽이 맞나요? <span style="color:var(--green-dark)">${it.s.club || '미선택'}</span> · ${it.s.dist}m</div><div class="pf-b"><button type="button" class="p" onclick="proFillClub(${a},'${it.sg.club}')">${it.sg.club}로 바꾸기</button><button type="button" onclick="proFillClub(${a},null)">${it.s.club || '미선택'} 유지</button></div>`
+      + `<div class="pf-t" style="margin-top:4px">${proClubHint({ ...it.s, club: it.sg.club })}</div>`;
+    if (it.needCause) body += `<div class="pf-q" style="margin-top:8px">미스 원인은?</div><div class="pf-b">${PRO_CAUSES.map(([v, l]) => `<button type="button" onclick="proFillCause(${a},'${v}')">${l}</button>`).join('')}</div>`;
+    body += `<div class="pf-b" style="margin-top:6px"><button type="button" class="skip" onclick="proFillSkip(${a})">건너뛰기</button></div>`;
+    return `<div class="pf-card"><div class="pf-t">${it.h.no}H ${PRO_SEC_LABEL[it.sec]}${it.s.res ? ` · ${PRO_RES_LABEL[it.s.res] || ''}` : ''}</div>${body}</div>`;
+  }).join('') : '<div class="empty" style="margin-top:12px;">채울 항목이 없어요 👍</div>';
+}
 
 // ===== 프로 모드: 휴대폰 GPS로 샷 거리 재기 (티샷~온그린, 숏게임 제외) =====
 // 샷마다 "시작 위치"를 찍고 공이 있는 곳에서 "공 위치"를 찍으면 두 점의 직선거리가 그 샷의 거리(dist)가 된다.
@@ -5745,6 +6024,7 @@ async function proGpsMark(kind, sec, i) {
       slot.end = pos;
       s.dist = Math.max(1, Math.round(haversineKm(slot.start.lat, slot.start.lon, pos.lat, pos.lon) * 1000));
       s.distSet = true;
+      proAutoClub(s, slot);
       // 다음 샷(숏게임 제외)의 시작 위치로 자동 연결
       const order = [['tee', 0], ...ensurePro(proHole()).fw.map((_, k) => ['fw', k]), ...ensurePro(proHole()).ap.map((_, k) => ['ap', k])];
       const at = order.findIndex(([a, b]) => a === sec && b === i);
@@ -5756,6 +6036,7 @@ async function proGpsMark(kind, sec, i) {
       slot.start = pos; slot.end = null;
       s.dist = Math.max(1, Math.round(haversineKm(pos.lat, pos.lon, g.lat, g.lon) * 1000));
       s.distSet = true;
+      proAutoClub(s, slot);
     }
     proCommit();
     showToast(`${s.dist}m 측정 (±${pos.acc}m)`);
@@ -5833,7 +6114,7 @@ function proShotCard(sec, i, s, cfg) {
   return `<div class="pro-shot${proShotCounted(s) ? ' done' : ''}">
     <div class="pro-shot-head">
       ${cfg.idx ? `<span class="pro-idx">${cfg.idx}</span>` : ''}
-      ${proSelectHtml('club', PRO_CLUBS.map((c) => [c, c]), s.club, `proSetClub(${a},this.value)`)}
+      ${proSelectHtml('club', proClubList(s.club).map((c) => [c, c]), s.club, `proSetClub(${a},this.value)`)}
       ${cfg.dist ? proSelectHtml('', proDistOpts(cfg.dist.opts, s.dist), s.dist, `proSetDist(${a},this.value)`, cfg.dist.ph) : ''}
       ${!cfg.from && s.lie ? `<span class="pro-lie" title="직전 샷 결과로 자동 판정">${PRO_LIE_LABEL[s.lie]}에서</span>` : ''}
       ${cfg.removable ? `<button type="button" class="pro-x" title="이 샷 삭제" onclick="proRemove(${a})">✕</button>` : ''}
@@ -5929,7 +6210,8 @@ function proFlow(h) {
 }
 
 /** 결과 버튼: 누른 결과 하나로 샷을 확정한다(방향/온그린 vs 벙커·해저드·OB는 서로 배타). 같은 걸 다시 누르면 취소. */
-function proOutcome(sec, i, v) {
+function proOutcome(sec, i, v) { proTroubleKey = null; return proWithAutoAdvance(() => proOutcomeRaw(sec, i, v)); }
+function proOutcomeRaw(sec, i, v) {
   const s = proShot(sec, i);
   const p = proHole().pro;
   const wasHoled = s.res === 'holed';
@@ -6047,7 +6329,7 @@ function proStepHtml(h, f) {
       `<button type="button" class="${prev.s.cause === v ? 'sel' : ''}" onclick="proSetCause('${prev.sec}',${prev.i},'${v}')">${l}</button>`).join('')}</div></div>`;
   }
   html += `<div class="pw-q"><div class="pw-q-t"><small>${no}타째${lieTxt ? ` · ${lieTxt}` : ''}</small><b>${title}</b></div>
-    <div class="pw-q-sel">${proSelectHtml('club', PRO_CLUBS.map((c) => [c, c]), s.club, `proSetClub(${a},this.value)`)}${proSelectHtml('', distCfg[0], s.dist, `proSetDist(${a},this.value)`, distCfg[1])}</div></div>`;
+    <div class="pw-q-sel">${proSelectHtml('club', proClubList(s.club).map((c) => [c, c]), s.club, `proSetClub(${a},this.value)`)}${proSelectHtml('', distCfg[0], s.dist, `proSetDist(${a},this.value)`, distCfg[1])}</div></div>`;
   const b = (v, label, cls, sub) => `<button type="button" class="pw-btn ${cls}" onclick="proOutcome(${a},'${v}')">${label}${sub ? `<small>${sub}</small>` : ''}</button>`;
   const pens = `<div class="pw-grid3">${b('bunker', '벙커', 'bad pw-pen')}${b('hz', '해저드', 'bad pw-pen', '+1벌타')}${b('ob', 'OB', 'bad pw-pen', '+2벌타')}</div>`;
   if (kind === 'drive') {
@@ -6070,17 +6352,18 @@ function proStepHtml(h, f) {
   return html;
 }
 
-function proPuttHtml(h, f) {
+function proPuttHtml(h, f, quick) {
   const pt = h.pro.putt;
   const base = f.strokes;
   let html = `<div class="pw-q"><div class="pw-q-t"><small>그린 위 · ${base + 1}타째부터</small><b>퍼트, 몇 번 쳤나요?</b></div></div>`;
   html += `<div class="pw-grid4">${[1, 2, 3, 4].map((k) => {
     const tot = base + k;
-    return `<button type="button" class="pw-btn pw-putt pw-mid${pt.n === k ? ' go sel' : ''}" onclick="proSetPutts(${k})"><b>${k === 4 ? '4+' : k}</b><small class="${tot < h.par ? 'up' : ''}">${tot}타 ${holeScoreTerm(h.par, tot)}</small></button>`;
+    return `<button type="button" class="pw-btn pw-putt ${quick ? 'pq-key' : 'pw-mid'}${pt.n === k ? ' go sel' : ''}" onclick="proSetPutts(${k})"><b>${k === 4 ? '4+' : k}</b><small class="${tot < h.par ? 'up' : ''}">${tot}타 ${holeScoreTerm(h.par, tot)}</small></button>`;
   }).join('')}</div>`;
-  html += `<div class="pro-chips"><span class="pro-lb">첫 퍼트</span>${[1, 3, 6, 10].map((v) =>
+  if (!quick) html += `<div class="pro-chips"><span class="pro-lb">첫 퍼트</span>${[1, 3, 6, 10].map((v) =>
     `<button type="button" class="${pt.first === v ? 'sel' : ''}" ${pt.n ? '' : 'disabled'} onclick="proSetFirst(${pt.first === v ? "''" : v})">${v === 1 ? '~1m' : `${v}m`}</button>`).join('')}
     ${proSelectHtml('', PRO_DIST_OPTS.firstPutt, pt.first, 'proSetFirst(this.value)', '기타', !pt.n)}</div>`;
+  if (quick) html = html.replace('pw-grid4', 'pw-grid2');
   html += `<button type="button" class="pw-link" onclick="proTogglePuttMore()">${proPuttMore ? '− 퍼팅 상세 닫기' : '＋ 퍼팅 상세 (경사·첫 퍼트 결과·숏퍼트·멀리건)'}</button>`;
   if (proPuttMore) {
     if (pt.n) {
@@ -6145,12 +6428,12 @@ function renderProPanel(h) {
     scoreEl.innerHTML = '';
   }
 
-  let html = proStagesHtml(h, f);
+  let html = proTopBarHtml() + proUndoBarHtml() + proStagesHtml(h, f);
   if (f.done.length) html += `<div class="pw-rows">${f.done.map(proRowHtml).join('')}</div>`;
   const edit = proEditKey && f.done.find((d) => `${d.sec}:${d.i}` === proEditKey);
   if (edit) html += proEditHtml(h, edit, f);
-  else if (f.cur && f.cur.kind === 'putt') html += proPuttHtml(h, f);
-  else if (f.cur) html += proStepHtml(h, f);
+  else if (f.cur && f.cur.kind === 'putt') html += proPuttHtml(h, f, proDepth === 'result');
+  else if (f.cur) html += proDepth === 'result' ? proQuickStepHtml(h, f) : proStepHtml(h, f);
   html += proFooterHtml(h, f, parts);
   document.getElementById('he-pro').innerHTML = html;
 }
@@ -8501,6 +8784,7 @@ let settingsLoaded = false;
 
 function openSettingsDialog() {
   document.getElementById('settingsDialog').showModal();
+  renderClubSettings();
   if (!settingsLoaded) loadSettings();
 }
 
@@ -8519,6 +8803,7 @@ async function loadSettings() {
       settingsCache.preferredTimeSlots = settingsCache.preferredTimeSlot ? [settingsCache.preferredTimeSlot] : ['morning'];
     }
     renderSettingsTimeSlotChips();
+    proBagFromServer(settingsCache.clubBag);
     document.getElementById('settings-home-current').textContent = settingsCache.homeAddress
       ? `현재 설정: ${settingsCache.homeAddress}`
       : '아직 집 주소가 설정되지 않았습니다 (동반예약 비교의 거리 점수 계산에 필요)';
