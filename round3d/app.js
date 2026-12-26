@@ -561,7 +561,6 @@ function main(engine) {
     nextH: () => { keepLast(); const i = R.done.findIndex((d, j) => !d && j > R.hole); load(i < 0 ? R.done.findIndex((d) => !d) : i); },
     start: () => {
       const o = +$('c-f').value, i = +$('c-b').value;
-      if (o === i) return toast('전반과 후반을 다른 코스로 골라 주세요');
       keepLast();
       R = newRound({ courseId: course.id, kind: 'practice', out: o, inn: i });
       saveRound(); enqueueRoundStart(); flush(); setHoles();

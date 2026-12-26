@@ -5102,9 +5102,16 @@ async function start3dRound(kind) {
   const c = match3dCourse(name);
   if (!c) return;
   const { outName, inName } = outInNamesFromRoundStartPickers();
-  const o = sub3dIndex(c, outName), i = sub3dIndex(c, inName);
-  if (o < 0 || i < 0 || o === i || roundStartHoles.length !== 18) {
-    showToast(`3D는 ${c.subCourses.join('·')} 중 서로 다른 두 코스로 18홀을 골라야 해요`);
+  const o = sub3dIndex(c, outName);
+  // 9홀 코스 하나뿐인 골프장(예: 태광 대중제 = 동코스)은 후반 선택이 없다 → 같은 코스로 본다
+  const i = inName ? sub3dIndex(c, inName) : roundStartHoles.length === 9 ? o : -1;
+  // 전반·후반이 같은 코스면 3D는 그 코스를 두 바퀴 도는 18홀로 친다 - 기록도 18홀로 만든다
+  if (o >= 0 && o === i && roundStartHoles.length === 9) {
+    const sc = roundStartHoles[0].srcSc;
+    if (sc) buildRoundStartHolesFromSubCourses([sc, sc]);
+  }
+  if (o < 0 || i < 0 || roundStartHoles.length !== 18) {
+    showToast(`3D는 ${c.subCourses.join('·')} 중 두 코스(같은 코스 두 바퀴도 됨)로 18홀을 골라야 해요`);
     return;
   }
   const date = document.getElementById('roundstart-date').value || todayLocalStr();
