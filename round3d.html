@@ -1,0 +1,178 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>JD Golf 3D 라운드</title>
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="icon" href="/icon-192.png">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Gothic+A1:wght@500;700;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light;--ivory:#f6f3e6;--ink:#10291e;--mut:#4c6156;--line:#d8d6c2;--green:#12482f;--lime:#cdf23c;--water:#2478b0;--sand:#d6b36a;--ob:#c93b28;--fair:#4f9e4a;--rough:#9db08a;--num:'Barlow Condensed','Arial Narrow',sans-serif}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--green);color:var(--ink);font:500 15px/1.45 'Gothic A1','Apple SD Gothic Neo','Malgun Gothic',sans-serif;overflow:hidden}
+button,input{font:inherit;color:inherit}
+button{cursor:pointer;border:0;background:none;min-height:44px;touch-action:manipulation}
+:focus-visible{outline:3px solid #2b6fff;outline-offset:2px}
+h1,h2,p{margin:0}
+[hidden]{display:none!important}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+#app{height:100%;display:grid;grid-template:minmax(0,1fr) auto/minmax(0,1fr)}
+#stage{position:relative;overflow:hidden;background:linear-gradient(#7fb7dc,#dcebe6);touch-action:none}
+#stage canvas{display:block;width:100%;height:100%}
+#panel{background:var(--ivory);padding:12px 16px 14px;max-height:62vh;overflow-y:auto}
+@media(min-width:900px){#app{grid-template:minmax(0,1fr)/minmax(0,1fr) 384px}#panel{max-height:none;padding:22px 22px}}
+</style>
+<script>
+/* 브이월드 실사 지도: 인증키는 서버(/api/vworld/key, golf.lifedeck.dev에서만)에서 받아 이 기기에 저장해 두고,
+   스크립트가 document.write를 쓰므로 페이지를 읽는 동안 넣는다. 키는 저장소(코드)에 넣지 않는다. */
+self.JD_REAL=(()=>{let k='',want=true;try{k=localStorage.getItem('jd-vworld-key')||'';want=localStorage.getItem('jd-real')!=='0'}catch(e){}
+ const J={key:k.trim(),want,net:false,log:[]},hide=t=>J.key?String(t).split(J.key).join('(인증키)').split(encodeURIComponent(J.key)).join('(인증키)'):String(t),add=t=>{t=hide(t);if(J.log.length<14&&!J.log.includes(t))J.log.push(t)};
+ addEventListener('error',e=>{const t=e.target;if(t&&t!==self&&(t.src||t.href))add('불러오기 실패: '+(t.src||t.href).slice(0,140));else if(e.message)add('오류: '+e.message+' ('+(e.filename||'').split('/').pop().slice(0,60)+':'+e.lineno+')')},true);
+ addEventListener('unhandledrejection',e=>add('오류: '+(e.reason&&e.reason.message||e.reason)));
+ self.alert=t=>{add('브이월드 알림: '+t)};
+ J.text=()=>['JD Golf 실사 지도 진단','지금 주소: '+location.origin+location.pathname,'인증키: '+(J.key?'있음 ('+J.key.length+'자)':'없음'),'브라우저: '+navigator.userAgent,...J.log].join('\n');
+ J.report=(title,how)=>{const g=i=>document.getElementById(i);g('dg-t').textContent=title;g('dg-h').textContent=how;g('dg-o').textContent=location.origin;g('dg-l').textContent=J.log.join('\n')||'기록된 오류가 없습니다';if(!g('diag').open)g('diag').showModal()};
+ return J})();
+if(JD_REAL.key&&JD_REAL.want&&location.origin==='https://golf.lifedeck.dev')document.write('<script src="https://map.vworld.kr/js/webglMapInit.js.do?version=3.0&apiKey='+encodeURIComponent(JD_REAL.key)+'" onerror="JD_REAL.net=true"><\/script>');
+</script>
+</head>
+<body>
+<div id="app">
+<style>
+.hud{position:absolute;pointer-events:none;z-index:2}.hud button{pointer-events:auto}
+#top{left:12px;right:12px;top:12px;display:flex;justify-content:space-between;align-items:flex-start;gap:8px}
+#badge{background:var(--green);color:#fff;border-radius:12px;display:flex;align-items:center;padding:6px 14px 6px 10px;gap:10px;text-align:left}
+#badge b{font:700 44px/1 var(--num);color:var(--lime)}
+#badge span{display:block;font-weight:700}#badge small{display:block;font-size:13px;color:#cfe0d5}
+#wind{background:rgba(246,243,230,.94);border-radius:12px;padding:6px 10px;display:flex;gap:8px;align-items:center;font-weight:700;min-height:44px}
+#wind svg{width:24px;height:24px}
+#gear{background:rgba(246,243,230,.94);border-radius:12px;width:46px;display:grid;place-items:center}
+#gear svg{width:22px;height:22px}
+#cams{right:12px;top:50%;transform:translateY(-42%);display:grid;gap:6px}
+#cams button{width:52px;min-height:48px;border-radius:12px;background:rgba(246,243,230,.94);font-weight:700;font-size:13px}
+#cams button[aria-pressed=true]{background:var(--green);color:var(--lime)}
+@media(max-width:899px) and (max-height:740px){#cams{top:auto;bottom:8px;transform:none;grid-auto-flow:column;gap:4px}#cams button{min-height:44px}#hint{display:none}#miss{top:74px;gap:3px}#opts small,#opts b{line-height:1.2}}
+#miss{left:12px;top:78px;display:grid;gap:4px;justify-items:start}
+#miss span{background:rgba(16,41,30,.72);color:#fff;border-radius:8px;padding:3px 9px;font-size:13px;font-weight:700}
+#miss .ok{background:var(--lime);color:var(--ink)}#miss .no{background:rgba(16,41,30,.72);color:#ffc4b8;text-decoration:line-through}
+.lab{position:absolute;left:0;top:0;pointer-events:none;white-space:nowrap;font-weight:700;font-size:13px;border-radius:7px;padding:2px 8px;background:rgba(16,41,30,.84);color:#fff;will-change:transform}
+.lab b{font:700 18px/1 var(--num)}
+.lab.pin{background:#fff;color:var(--ink)}.lab.land{background:var(--lime);color:var(--ink)}
+#hint{left:12px;bottom:10px;font-size:13px;font-weight:700;color:#fff;text-shadow:0 1px 3px #0a2016,0 0 2px #0a2016}
+#medal{inset:0;display:grid;place-content:center;justify-items:center;text-align:center}
+#medal div{background:var(--lime);color:var(--ink);border-radius:50%;width:168px;height:168px;display:grid;place-content:center;box-shadow:0 0 0 8px var(--green);animation:pop .5s cubic-bezier(.2,1.6,.4,1)}
+#medal b{font-size:32px;font-weight:800;line-height:1.1}#medal small{font:700 30px/1.1 var(--num)}
+#medal.off{opacity:0;transition:opacity .5s}
+@keyframes pop{from{transform:scale(.3);opacity:0}}
+#load{inset:0;display:grid;place-content:center;font-weight:700;color:var(--ink)}
+#kind{background:rgba(246,243,230,.94);border-radius:12px;padding:0 10px;display:flex;align-items:center;font-weight:800;font-size:13px;min-height:44px}#kind.real{background:var(--lime)}
+#sync{background:#ffe2a8;border-radius:12px;padding:0 10px;display:flex;align-items:center;font-weight:800;font-size:13px;min-height:44px}
+.shots li{display:block;padding:0}.shots li>button{display:grid;grid-template-columns:30px 44px 64px minmax(0,1fr) 22px;width:100%;text-align:left;padding:6px 0;font-weight:700;min-height:44px}
+.lies{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;padding:4px 0 10px}.lies button{background:#e7e5d0;border-radius:10px;font-weight:700;font-size:13px}.lies button[aria-pressed=true]{background:var(--green);color:var(--lime)}
+.act .go:disabled{opacity:.45;cursor:default}
+#load .link{display:inline-block;margin-top:10px}
+</style>
+<main id="stage" tabindex="0" aria-label="3D 홀 지도. 끌면 회전, 누르면 겨냥점 이동. 화살표 키로 회전, +와 −로 확대">
+  <div id="vmap"></div><div id="touch" hidden></div>
+  <div class="hud" id="load">코스를 그리는 중…</div>
+  <div id="labs"></div>
+  <div class="hud" id="top">
+    <button id="badge" aria-label="스코어카드 열기"><b id="hno">1</b><span><span id="hpar">파 4</span><small id="hstroke">1타째</small></span></button>
+    <div style="display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end"><span id="kind"></span><span id="sync" role="status" hidden></span><div id="wind"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path id="warrow" d="M12 2l6 9h-4v11h-4V11H6z"/></svg><span id="wtxt"></span></div>
+    <button id="gear" aria-label="설정"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M3 7h10M19 7h2M3 17h2M11 17h10"/><circle cx="16" cy="7" r="2.6"/><circle cx="8" cy="17" r="2.6"/></svg></button></div>
+  </div>
+  <div class="hud" id="miss"></div>
+  <div class="hud" id="cams">
+    <button data-c="ball" aria-pressed="true">볼 뒤</button><button data-c="top" aria-pressed="false">조감</button><button data-c="green" aria-pressed="false">그린</button><button data-c="fly" aria-pressed="false">비행</button>
+  </div>
+  <div class="hud" id="hint"></div>
+  <div class="hud" id="medal" hidden></div>
+</main>
+<style>
+#dist{display:flex;align-items:flex-end;justify-content:space-between;gap:12px}
+#dist .big{font:700 58px/.86 var(--num)}#dist .big small{font-size:24px;margin-left:2px}
+#dist .l{font-size:13px;font-weight:700;color:var(--mut);margin-bottom:5px}
+#dist .play{text-align:right}#dist .play b{font:700 32px/.95 var(--num)}#dist .play p{font-size:13px;color:var(--mut)}
+#opts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin-top:12px}
+#opts button{border-radius:12px;background:#e7e5d0;text-align:left;padding:7px 10px;line-height:1.3}
+#opts button[aria-pressed=true]{background:var(--green);color:#fff}
+#opts b{display:block;font-weight:800}#opts i{font:700 20px/1.1 var(--num)}#opts small{font-size:13px;display:block}
+#club{display:grid;grid-template-columns:48px minmax(0,1fr) 48px;align-items:center;margin-top:10px;background:#fff;border-radius:12px}
+#club button{font:700 26px/1 var(--num)}#club div{text-align:center;font-weight:700;line-height:1.25}
+#club b{font:700 25px/1 var(--num);margin-right:6px}
+#bar{display:flex;height:12px;border-radius:6px;overflow:hidden;margin-top:10px;background:#ddd}
+#bar i{display:block;height:100%}
+#prob{display:flex;flex-wrap:wrap;gap:2px 12px;margin-top:5px;font-size:13px;font-weight:700}
+#prob span::before{content:"";display:inline-block;width:9px;height:9px;border-radius:2px;background:var(--c);margin-right:5px}
+.act{display:grid;grid-template-columns:minmax(0,1fr) 104px 52px;gap:8px;margin-top:12px}
+.go{background:var(--green);color:var(--lime);border-radius:14px;min-height:58px;font-weight:800;font-size:18px;width:100%}
+.sec{background:#e1dfc8;border-radius:14px;min-height:58px;font-weight:700;padding:0 6px}
+.sec[aria-pressed=true]{background:var(--lime)}
+.sec:disabled{opacity:.4;cursor:default}
+.link{font-weight:700;text-decoration:underline;text-underline-offset:3px;padding:0 4px;color:var(--green)}
+.row{display:flex;gap:8px;flex-wrap:wrap;justify-content:space-between;align-items:center;margin-top:4px}
+#panel h2{font-size:21px;font-weight:800;line-height:1.25}
+.putts{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin:14px 0 6px}
+.putts button{background:var(--green);color:#fff;border-radius:14px;min-height:72px;font-weight:700}.putts button[aria-pressed=true]{background:var(--lime);color:var(--ink)}.putts b{display:block;font:700 32px/1 var(--num);color:var(--lime)}
+.quick{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px;margin:12px 0 4px}
+.quick button{background:#fff;border-radius:12px;min-height:62px;font-weight:700;padding:0}.quick b{display:block;font:700 25px/1 var(--num)}
+.stat{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin:12px 0}
+.stat div{font-size:13px;font-weight:700;color:var(--mut)}.stat b{display:block;font:700 30px/1 var(--num);color:var(--ink)}
+.shots{list-style:none;margin:0 0 12px;padding:0}.shots li{display:grid;grid-template-columns:30px 44px 60px minmax(0,1fr);border-top:1px solid var(--line);padding:6px 0;font-weight:700}
+.shots .n{font:700 18px/1.2 var(--num)}
+table{width:100%;border-collapse:collapse;margin:12px 0}table{table-layout:fixed}th:first-child,td:first-child{width:46px}th,td{text-align:center;padding:5px 0;border-bottom:1px solid var(--line);font-weight:700}th{font-size:13px;color:var(--mut)}td{font:700 18px/1 var(--num)}td:first-child,th:first-child{text-align:left;font:700 13px/1.2 inherit;font-family:inherit}
+.sc{display:inline-grid;place-items:center;width:24px;height:24px}.sc.u{border:2px solid var(--ob);border-radius:50%}.sc.o{border:2px solid var(--water)}
+#side{display:none}@media(min-width:900px){#side{display:block;margin-top:18px}#side:empty{display:none}}
+.holes{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:6px}.holes button{background:#e7e5d0;border-radius:10px;font:700 20px/1 var(--num)}.holes .dn{background:#c9dcb4}.holes [aria-current=true]{background:var(--green);color:var(--lime)}
+.pick{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) 76px;gap:6px}.pick .sec{min-height:46px}select{font:inherit;font-size:16px;min-height:46px;border:1px solid #a9ac94;border-radius:10px;background:#fff;color:var(--ink);padding:0 6px;width:100%}
+#vmap,#touch{position:absolute;inset:0}#touch{z-index:1;touch-action:none}#labs{position:absolute;inset:0;z-index:2;pointer-events:none;overflow:hidden}
+#toast{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);background:var(--ink);color:#fff;border-radius:12px;padding:12px 16px;font-weight:700;z-index:30;width:max-content;max-width:calc(100vw - 32px)}
+#foot{font-size:13px;color:var(--mut);margin-top:10px}
+dialog{border:0;border-radius:18px;background:var(--ivory);color:var(--ink);padding:20px;width:min(420px,calc(100vw - 32px));max-height:86vh;overflow:auto}
+dialog::backdrop{background:rgba(10,32,22,.6)}
+.tg{display:flex;justify-content:space-between;align-items:center;gap:14px;padding:10px 0;border-bottom:1px solid var(--line)}
+.tg b{display:block}.tg small{font-size:13px;color:var(--mut)}.tg input{width:26px;height:26px;flex:none;accent-color:var(--green)}
+.bag{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:10px 0 16px}.bag label{font-size:13px;font-weight:700}
+.bag input{width:100%;font-size:16px;min-height:44px;border:1px solid #a9ac94;border-radius:10px;background:#fff;padding:0 8px}
+</style>
+<aside id="panel" aria-live="polite">
+  <div id="body"></div>
+  <div id="side"></div>
+  <p id="foot">코스 데이터를 불러오는 중입니다.</p>
+</aside>
+</div>
+<dialog id="set" aria-label="설정">
+  <h2 style="font-size:21px">설정</h2>
+  <label class="tg" for="s-comp"><span><b>대회 모드</b><small>바람·고저 보정과 공략 추천을 숨기고 거리만 보여줍니다</small></span><input type="checkbox" id="s-comp"></label>
+  <label class="tg" for="s-ghost"><span><b>지난 라운드 겹쳐 보기</b><small>라운드를 마친 홀에서 지난번에 친 길을 흰 선으로 표시합니다</small></span><input type="checkbox" id="s-ghost"></label>
+  <label class="tg" for="s-yd"><span><b>야드로 보기</b><small>끄면 미터</small></span><input type="checkbox" id="s-yd"></label>
+  <label class="tg" for="s-gps"><span><b>GPS로 샷 기록</b><small>코스에서 공 옆에 서서 누르면 현재 위치를 기록합니다</small></span><input type="checkbox" id="s-gps"></label>
+  <label class="tg" for="r-on"><span><b>브이월드 실사 지도</b><small>끄면 그래픽 지도로 봅니다(바꾸면 다시 엽니다)</small></span><input type="checkbox" id="r-on"></label>
+  <p style="font-weight:800;margin:14px 0 6px">바람</p><div class="pick" style="grid-template-columns:1fr 1fr"><label for="s-ws" style="font-size:13px;font-weight:700">세기 (m/s)<input type="number" id="s-ws" min="0" max="20" step="0.5" style="width:100%;font-size:16px;min-height:46px;border:1px solid #a9ac94;border-radius:10px;background:#fff;padding:0 8px"></label><label for="s-wd" style="font-size:13px;font-weight:700">불어오는 쪽<select id="s-wd"></select></label></div>
+  <p style="font-weight:800;margin-top:14px">내 클럽 거리 (m)</p>
+  <div class="bag" id="bag"></div>
+  <button class="go" id="s-close">적용</button>
+</dialog>
+<dialog id="diag" aria-labelledby="dg-t">
+  <p style="font-weight:700;color:var(--mut);font-size:13px">실사 지도를 열지 못해 그래픽 지도로 보여 드립니다</p>
+  <h2 id="dg-t" style="font-size:21px;margin:4px 0 8px"></h2><p id="dg-h"></p>
+  <p style="margin-top:12px;font-size:13px;font-weight:700">지금 주소</p><p id="dg-o" style="font-weight:700;overflow-wrap:anywhere"></p>
+  <button class="go" id="dg-s" style="margin-top:10px">다시 열기</button>
+  <details style="margin-top:12px"><summary style="font-weight:700;min-height:32px;cursor:pointer">진단 내용</summary><pre id="dg-l" style="white-space:pre-wrap;overflow-wrap:anywhere;font-size:13px;margin:6px 0"></pre></details>
+  <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px"><button class="sec" id="dg-c">진단 내용 복사</button><button class="sec" id="dg-x">그래픽으로 치기</button></div>
+</dialog>
+<div id="toast" role="status" hidden></div>
+<script>
+{const g=i=>document.getElementById(i),keep=on=>{try{localStorage.setItem('jd-real',on?'1':'0');sessionStorage.removeItem('jd3d-keytry')}catch(e){}location.reload()};
+g('r-on').checked=JD_REAL.want;g('r-on').onchange=()=>keep(g('r-on').checked);g('dg-s').onclick=()=>{try{localStorage.removeItem('jd-vworld-key')}catch(e){}keep(true)};g('dg-x').onclick=()=>g('diag').close();
+g('dg-c').onclick=async()=>{const t=JD_REAL.text();try{await navigator.clipboard.writeText(t);g('dg-c').textContent='복사했습니다'}catch(e){g('dg-l').textContent=t;g('dg-l').parentElement.open=true}}}
+if('serviceWorker' in navigator)addEventListener('load',()=>navigator.serviceWorker.register('/sw.js').catch(()=>{}));
+</script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js" crossorigin="anonymous"></script>
+<script type="module" src="/round3d/app.js"></script>
+</body>
+</html>

@@ -82,8 +82,37 @@ async function closeRoundNotification() {
 
 self.addEventListener('install', () => self.skipWaiting());
 self.addEventListener('activate', (e) => e.waitUntil(self.clients.claim()));
+// 3D 라운드 페이지는 신호가 끊긴 코스에서도 다시 열려야 해서 그 파일만 예외로 보관한다.
+// 항상 네트워크를 먼저 쓰고(배포하면 바로 새 화면), 연결이 안 되거나 4초 안에 답이 없을 때만 보관본을 쓴다.
+// 브이월드 타일·지형은 약관상 보관하지 않는다(목록에 없음).
+const R3D_CACHE = 'jd-round3d-v1';
+const R3D_FILES = /^\/(round3d(\.html)?|round3d\/[a-z0-9-]+\.js|icon-192\.png|manifest\.webmanifest)$/;
+const R3D_CDN = 'https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js';
+function isR3d(req) {
+  if (req.url === R3D_CDN) return true;
+  const u = new URL(req.url);
+  return u.origin === self.location.origin && R3D_FILES.test(u.pathname);
+}
+async function networkFirst(req) {
+  const cache = await caches.open(R3D_CACHE);
+  const key = req.url.split('?')[0];
+  try {
+    const res = await Promise.race([
+      fetch(req),
+      new Promise((_, reject) => setTimeout(() => reject(new Error('timeout')), 4000)),
+    ]);
+    if (res.ok) cache.put(key, res.clone()).catch(() => {});
+    return res;
+  } catch (err) {
+    const hit = await cache.match(key);
+    if (hit) return hit;
+    return fetch(req);
+  }
+}
+
 self.addEventListener('fetch', (e) => {
   if (e.request.method !== 'GET') return;
+  if (isR3d(e.request)) { e.respondWith(networkFirst(e.request)); return; }
   e.respondWith(fetch(e.request));
 });
 

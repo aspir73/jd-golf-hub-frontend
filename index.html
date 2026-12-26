@@ -958,6 +958,11 @@
   .rs-details summary { font-weight: 700; cursor: pointer; }
   .rs-footer { flex: 0 0 auto; padding: 10px 16px calc(12px + env(safe-area-inset-bottom)); border-top: 1px solid var(--border); background: #fff; }
   .rs-footer .btn { height: 54px; font-size: 17px; }
+  .rs-3d-row { display: grid; grid-template-columns: minmax(0,1fr) 108px; gap: 8px; margin-bottom: 8px; }
+  .rs-3d-row[hidden] { display: none; }
+  .rs-3d-row .btn.rs-3d { background: #12482f; color: #cdf23c; }
+  .he-3d { flex: 0 0 auto; border: 0; border-radius: 10px; background: #12482f; color: #cdf23c; font-weight: 800; font-size: 13px; padding: 0 10px; min-height: 36px; cursor: pointer; }
+  .he-3d[hidden] { display: none; }
   /* ===== + 선택 시트 / 예약 검색 버튼 / 주말 현황 ===== */
   dialog.sheet-dialog { width: 100%; max-width: 560px; margin: auto auto 0; border-radius: 22px 22px 0 0; padding: 0; }
   dialog.sheet-dialog::backdrop { background: rgba(10,26,18,.55); }
@@ -2387,6 +2392,10 @@
     </div>
 
     <div class="rs-footer">
+      <div class="rs-3d-row" id="rs-3d-row" hidden>
+        <button type="button" class="btn block rs-3d" onclick="start3dRound('real')">🛰️ 3D로 치기</button>
+        <button type="button" class="btn secondary" onclick="start3dRound('practice')">3D 연습</button>
+      </div>
       <button type="button" class="btn block" onclick="confirmRoundStart()">시작하기</button>
     </div>
   </div>
@@ -2402,6 +2411,7 @@
         <h2 id="holeEntryTitle">골프장명</h2>
         <div class="muted" id="holeEntrySubTitle"></div>
       </div>
+      <button type="button" class="he-3d" id="he-3d-btn" hidden onclick="open3dFromHoleEntry()" title="3D 라운드 화면으로">🛰️ 3D</button>
       <span class="muted he-savestatus" id="hole-entry-savestatus"></span>
     </header>
 
@@ -3524,6 +3534,7 @@ async function openRoundStartDialog(preset) {
   roundStartKgaRating = null;
   document.getElementById('roundStartDialog').showModal();
   loadRoundStartNearby();
+  loadCourse3dList().then(updateRoundStart3d);
   if (preset?.courseName) {
     document.getElementById('roundstart-course-input').value = preset.courseName;
     setRoundStartChosen(preset.courseName);
@@ -3784,6 +3795,7 @@ async function applyRoundStartCourseInfoByName(courseName, presetSubCourseLabel)
 }
 
 function rebuildRoundStartHoles() {
+  queueMicrotask(updateRoundStart3d);
   if (!roundStartCourseInfo) return;
   const outIdx = Number(document.getElementById('roundstart-out-select').value);
   const inIdx = Number(document.getElementById('roundstart-in-select').value);
@@ -4763,6 +4775,7 @@ function rsSubIdx() {
 }
 
 function renderRoundStartCourseUI() {
+  queueMicrotask(updateRoundStart3d);
   const card = document.getElementById('rs-selected');
   if (!card) return;
   if (roundStartChosenName) {
@@ -4919,7 +4932,7 @@ async function selectRoundStartNearby(idx) {
   await Promise.all([applyRoundStartCourseInfoByName(c.name), applyRoundStartKgaRating(c.name)]);
 }
 
-async function confirmRoundStart() {
+async function confirmRoundStart(opts = {}) {
   ensureNotificationPermission();
   const date = document.getElementById('roundstart-date').value;
   const courseName = roundStartSelectedCourse?.name || document.getElementById('roundstart-course-input').value.trim();
@@ -4974,16 +4987,70 @@ async function confirmRoundStart() {
     kgaSlopeRating: ratingSnapshot.slopeRating,
     kgaCourseLength: ratingSnapshot.courseLength,
   };
+  if (opts.r3d) payload.r3d = opts.r3d; // 3D 라운드로 치는 기록(round3d.html과 같은 id)
   try {
     const { score } = await api('/api/scores', { method: 'POST', body: JSON.stringify(payload) });
     scoreCache.push(score);
     document.getElementById('roundStartDialog').close();
     renderScoreList(scoreCache);
     renderActiveRoundBanner();
+    if (opts.noOpen) return score;
     openHoleEntryForRecord(score, 0);
+    return score;
   } catch (e) {
     showToast('라운드 시작 실패: ' + e.message);
+    return null;
   }
+}
+
+// ===== 3D 라운드(round3d.html): 3D 코스 데이터가 있는 골프장에서만 "3D로 치기"를 보여준다 =====
+let course3dList = null;
+async function loadCourse3dList() {
+  if (course3dList) return course3dList;
+  try { course3dList = (await api('/api/course3d')).courses || []; } catch { course3dList = null; return []; }
+  return course3dList;
+}
+const norm3d = (s) => (s || '').toLowerCase().replace(/[\s()·]/g, '');
+function match3dCourse(name) {
+  const n = norm3d(name);
+  if (!n) return null;
+  return (course3dList || []).find((c) => [c.name, ...(c.aliases || [])].some((a) => a && n.includes(norm3d(a)))) || null;
+}
+const sub3dIndex = (c, subName) => c.subCourses.findIndex((x) => norm3d(subName).includes(norm3d(x)));
+function updateRoundStart3d() {
+  const row = document.getElementById('rs-3d-row');
+  if (!row) return;
+  const name = roundStartSelectedCourse?.name || roundStartChosenName || document.getElementById('roundstart-course-input').value.trim();
+  row.hidden = !match3dCourse(name);
+}
+/** 실제 라운드: 기존 스코어 기록을 만들고(같은 id로 3D 기록과 연결) 3D 화면으로. 연습: 기록 없이 3D 화면으로(통계 제외). */
+async function start3dRound(kind) {
+  const name = roundStartSelectedCourse?.name || roundStartChosenName || document.getElementById('roundstart-course-input').value.trim();
+  const c = match3dCourse(name);
+  if (!c) return;
+  const { outName, inName } = outInNamesFromRoundStartPickers();
+  const o = sub3dIndex(c, outName), i = sub3dIndex(c, inName);
+  if (o < 0 || i < 0 || o === i || roundStartHoles.length !== 18) {
+    showToast(`3D는 ${c.subCourses.join('·')} 중 서로 다른 두 코스로 18홀을 골라야 해요`);
+    return;
+  }
+  const date = document.getElementById('roundstart-date').value || todayLocalStr();
+  let id;
+  if (kind === 'practice') {
+    id = crypto.randomUUID();
+    document.getElementById('roundStartDialog').close();
+  } else {
+    const score = await confirmRoundStart({ r3d: { courseId: c.id, out: o, in: i }, noOpen: true });
+    if (!score) return;
+    id = score.id;
+  }
+  location.href = `/round3d?round=${encodeURIComponent(id)}&new=1&c=${c.id}&o=${o}&i=${i}&d=${date}&k=${kind === 'practice' ? 'practice' : 'real'}`;
+}
+/** 기존 입력 화면 → 3D 화면(같은 라운드). 입력 중이던 값을 먼저 저장한다 */
+async function open3dFromHoleEntry() {
+  if (holeEntryAutosaveTimer) clearTimeout(holeEntryAutosaveTimer);
+  await saveHoleEntryNow();
+  location.href = `/round3d?round=${encodeURIComponent(holeEntryRecordId)}`;
 }
 
 // ===== 홀별 실시간 입력(holeEntryDialog): 한 번에 한 홀, +/- 스테퍼로 Shot/Putt만 입력하면
@@ -5035,6 +5102,8 @@ function openHoleEntryForRecord(record, startIndex) {
   if (finishBtn) finishBtn.textContent = holeEntryStatus === 'done' ? '닫기' : '🏁 라운드 종료';
   const delBtn = document.getElementById('hole-entry-delete-btn');
   if (delBtn) delBtn.style.display = holeEntryStatus === 'in_progress' ? '' : 'none';
+  const btn3d = document.getElementById('he-3d-btn');
+  if (btn3d) btn3d.hidden = !record.r3d;
   heCourseChangeOpen = false;
   const ccBox = document.getElementById('he-course-change');
   if (ccBox) ccBox.hidden = true;
@@ -7423,6 +7492,7 @@ function renderActiveRoundBanner() {
 function resumeActiveRound() {
   const record = scoreCache.find((s) => s.status === 'in_progress');
   if (!record) return;
+  if (record.r3d) { location.href = `/round3d?round=${encodeURIComponent(record.id)}`; return; }
   openHoleEntryForRecord(record);
 }
 
@@ -11796,6 +11866,16 @@ window.addEventListener('DOMContentLoaded', () => {
   setInterval(() => { if (bookingCache.length) renderHomeBookingList(bookingCache); }, 5 * 60 * 1000);
   // 진행중 라운드 입력 화면으로 바로 복귀: 알림으로 새 창이 열렸거나(?resume=round), 입력 화면을 보던 중 앱이
   // 메모리에서 내려갔다가 다시 로드됐거나(activeRound 표시), 알림 탭 직후 페이지가 새로 로드된 경우(resumeRequest).
+  const q3d = new URLSearchParams(location.search), openId = q3d.get('openRound'), resultId = q3d.get('roundResult');
+  if (openId || resultId) {
+    history.replaceState(null, '', '/');
+    loadScores().then(() => {
+      const r = scoreCache.find((s) => s.id === (openId || resultId));
+      if (!r) return;
+      if (openId && Array.isArray(r.holes)) openHoleEntryForRecord(r);
+      else if (resultId) openRoundResult(r.id);
+    });
+  }
   const resumeByUrl = new URLSearchParams(location.search).get('resume') === 'round';
   if (resumeByUrl) history.replaceState(null, '', '/');
   takeResumeRequest().then((byNotif) => {
