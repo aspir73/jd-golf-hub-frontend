@@ -1,6 +1,10 @@
 {
   "$schema": "node_modules/wrangler/config-schema.json",
   "name": "jd-golf-hub",
+  // 사용자 지정 도메인 (2026-12-26, Cloudflare의 lifedeck.dev). 옛 주소 jd-golf-hub.jaedong-jung.workers.dev도 계속 동작한다.
+  "routes": [{ "pattern": "golf.lifedeck.dev", "custom_domain": true }],
+  // 라우트를 넣으면 wrangler가 workers.dev를 기본으로 끈다 - 이미 설치된 앱(PWA)이 옛 주소로 열리므로 켜 둔다
+  "workers_dev": true,
   "compatibility_date": "2026-08-05",
   "observability": {
     "enabled": true

@@ -1129,6 +1129,15 @@
   .cv-more div span:first-child { color: var(--muted); font-weight: 700; }
   .cv-more a { color: var(--green); word-break: break-all; }
   .cv-morebtn { border: none; background: none; padding: 8px 0 0; color: var(--muted); font-size: 13px; font-weight: 700; cursor: pointer; }
+  .cv-satbtn { display: flex; align-items: center; justify-content: center; gap: 6px; width: 100%; height: 46px; margin-top: 12px; border: 1px solid rgba(29,90,57,.35); border-radius: 12px; background: #eef5f0; color: var(--green-dark); font-size: 14.5px; font-weight: 800; cursor: pointer; }
+  /* 골프장 위성보기(브이월드) */
+  .sat-wrap { display: flex; flex-direction: column; height: 100%; }
+  .sat-map { flex: 1; min-height: 0; background: #1b2a20; }
+  .sat-tools { display: flex; gap: 6px; }
+  .sat-tools button { border: none; background: rgba(255,255,255,.14); color: #fff; height: 36px; padding: 0 12px; border-radius: 10px; font-size: 13px; font-weight: 800; cursor: pointer; }
+  .sat-tools button.on { background: #fff; color: var(--green-dark); }
+  .sat-msg { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; text-align: center; padding: 24px; color: #e8efe9; font-size: 14px; line-height: 1.6; background: #1b2a20; z-index: 500; }
+  .sat-msg a { color: var(--gold-soft); }
   .cv-legend { margin: 14px 2px 8px; font-size: 12.5px; color: var(--muted); }
   .cv-legend .p3, .cv-table td.p3 { color: #2b6cb0; } .cv-legend .p5, .cv-table td.p5 { color: #b83a2e; }
   .cv-card { background: #fff; border: 1px solid var(--border); border-radius: 18px; overflow: hidden; margin-bottom: 12px; box-shadow: var(--shadow-sm); }
@@ -2266,6 +2275,24 @@
       <button type="button" class="cv-edit" onclick="editCourseFromView()" title="코스정보 편집" aria-label="코스정보 편집">✏️</button>
     </header>
     <div class="he-body cv-body" id="courseViewBody"></div>
+  </div>
+</dialog>
+
+<!-- 골프장 위성보기: 브이월드 위성 타일(폰 브라우저가 브이월드에서 직접 받음 - golf.lifedeck.dev에서만 동작) -->
+<dialog id="satDialog" class="fullscreen-dialog">
+  <div class="he-wrap sat-wrap">
+    <header class="he-top">
+      <button type="button" class="he-back" onclick="document.getElementById('satDialog').close()" title="닫기">‹</button>
+      <div class="he-titles"><h2 id="satTitle">위성보기</h2></div>
+      <div class="sat-tools">
+        <button type="button" id="sat-label-btn" class="on" onclick="toggleSatLabels()">라벨</button>
+        <button type="button" onclick="recenterSat()" aria-label="골프장으로 돌아가기">⌖</button>
+      </div>
+    </header>
+    <div style="position:relative; flex:1; min-height:0; display:flex;">
+      <div class="sat-map" id="satMap"></div>
+      <div class="sat-msg" id="satMsg" hidden></div>
+    </div>
   </div>
 </dialog>
 
@@ -4461,6 +4488,87 @@ function editCourseFromView() {
   else openCourseInfoForName(st.name);
 }
 
+// ===== 골프장 위성보기 (브이월드 WMTS 위성 + 라벨 타일, Leaflet) =====
+// 브이월드는 Cloudflare 서버 요청을 막아서 타일은 브라우저가 직접 받는다. 키는 golf.lifedeck.dev 도메인 전용이라
+// 서버(/api/vworld/key)도 그 주소에서 연 앱에만 키를 준다. 옛 workers.dev 주소에서는 안내만 보여준다.
+const SAT_APP_ORIGIN = 'https://golf.lifedeck.dev';
+let satMap = null;
+let satLabels = null;
+let satCenter = null;
+let satKey = null;
+let leafletLoading = null;
+
+function loadLeaflet() {
+  if (window.L) return Promise.resolve();
+  if (leafletLoading) return leafletLoading;
+  leafletLoading = new Promise((resolve, reject) => {
+    const css = document.createElement('link');
+    css.rel = 'stylesheet';
+    css.href = 'https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css';
+    document.head.appendChild(css);
+    const s = document.createElement('script');
+    s.src = 'https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js';
+    s.onload = () => resolve();
+    s.onerror = () => { leafletLoading = null; reject(new Error('지도 라이브러리를 불러오지 못했어요')); };
+    document.head.appendChild(s);
+  });
+  return leafletLoading;
+}
+
+function showSatMsg(html) {
+  const el = document.getElementById('satMsg');
+  el.innerHTML = html;
+  el.hidden = !html;
+}
+
+async function openCourseSatellite() {
+  const name = courseViewState?.name;
+  if (!name) return;
+  const title = document.getElementById('courseViewTitle').textContent || name;
+  document.getElementById('satTitle').textContent = `${title} 위성`;
+  const dlg = document.getElementById('satDialog');
+  if (!dlg.open) dlg.showModal();
+  if (location.origin !== SAT_APP_ORIGIN) {
+    showSatMsg(`위성보기는 새 주소에서만 열려요.<br><a href="${SAT_APP_ORIGIN}/">${SAT_APP_ORIGIN.replace('https://', '')}</a> 에서 앱을 열어주세요.`);
+    return;
+  }
+  showSatMsg('위성 지도를 불러오는 중...');
+  try {
+    const [, keyRes, coordRes] = await Promise.all([
+      loadLeaflet(),
+      satKey ? Promise.resolve({ key: satKey }) : api('/api/vworld/key'),
+      api(`/api/course-info/coords?courseName=${encodeURIComponent(name)}`),
+    ]);
+    satKey = keyRes.key;
+    const c = coordRes.coords;
+    if (!c) { showSatMsg('이 골프장의 위치를 찾지 못했어요.'); return; }
+    satCenter = [c.lat, c.lon];
+    const base = `https://api.vworld.kr/req/wmts/1.0.0/${satKey}`;
+    if (!satMap) {
+      satMap = L.map('satMap', { zoomControl: true, attributionControl: true, minZoom: 7, maxZoom: 19 });
+      L.tileLayer(`${base}/Satellite/{z}/{y}/{x}.jpeg`, { maxNativeZoom: 19, maxZoom: 19, attribution: '© 국토교통부 브이월드' }).addTo(satMap);
+      satLabels = L.tileLayer(`${base}/Hybrid/{z}/{y}/{x}.png`, { maxNativeZoom: 19, maxZoom: 19 }).addTo(satMap);
+      document.getElementById('sat-label-btn').classList.add('on');
+    }
+    showSatMsg('');
+    satMap.invalidateSize();
+    satMap.setView(satCenter, 16);
+  } catch (e) {
+    showSatMsg(`위성 지도를 열지 못했어요.<br>${escapeHtml(e.message)}`);
+  }
+}
+
+function toggleSatLabels() {
+  if (!satMap || !satLabels) return;
+  const btn = document.getElementById('sat-label-btn');
+  if (satMap.hasLayer(satLabels)) { satMap.removeLayer(satLabels); btn.classList.remove('on'); }
+  else { satLabels.addTo(satMap); btn.classList.add('on'); }
+}
+
+function recenterSat() {
+  if (satMap && satCenter) satMap.setView(satCenter, 16);
+}
+
 function toggleCourseViewMore(btn) {
   const box = document.getElementById('cv-more');
   const open = box.hidden;
@@ -4491,6 +4599,7 @@ function renderCourseView() {
     ${more.length ? `<div class="cv-more" id="cv-more" hidden>${more.map(([k, v]) => `<div><span>${k}</span><span>${k === '홈페이지' ? v : escapeHtml(v)}</span></div>`).join('')}</div>
       <button type="button" class="cv-morebtn" onclick="toggleCourseViewMore(this)">더보기</button>` : ''}
     ${!club ? '<div class="cv-sub">직접 입력한 코스정보예요. 전국 코스DB에는 소개 정보가 없어요.</div>' : ''}
+    <button type="button" class="cv-satbtn" onclick="openCourseSatellite()">🛰️ 위성으로 코스 보기</button>
   </div>`;
 
   // --- 코스별 홀 정보 ---
