@@ -1143,6 +1143,12 @@
   .sat-tools button.on { background: #fff; color: var(--green-dark); }
   .sat-msg { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; text-align: center; padding: 24px; color: #e8efe9; font-size: 14px; line-height: 1.6; background: #1b2a20; z-index: 500; }
   .sat-msg a { color: var(--gold-soft); }
+  .sat-hole { width: 24px; height: 24px; border-radius: 50%; background: #fff; color: var(--green-dark); border: 2px solid var(--green); display: flex; align-items: center; justify-content: center; font-size: 11.5px; font-weight: 800; box-shadow: 0 1px 4px rgba(0,0,0,.45); }
+  .sat-hole.p3 { border-color: #2b6cb0; color: #2b6cb0; } .sat-hole.p5 { border-color: #b83a2e; color: #b83a2e; }
+  .sat-pin { display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; transform: translate(-50%, -100%); background: var(--green-dark); color: #fff; border: 2px solid #fff; border-radius: 999px; padding: 4px 10px; font-size: 12.5px; font-weight: 800; box-shadow: 0 2px 6px rgba(0,0,0,.45); }
+  .sat-pin.house { background: #fff; color: var(--green-dark); border-color: var(--green-dark); }
+  .sat-src { position: absolute; left: 10px; bottom: 22px; z-index: 450; background: rgba(14,40,27,.82); color: #fff; font-size: 11.5px; font-weight: 700; border-radius: 999px; padding: 4px 10px; pointer-events: none; }
+  .sat-msg[hidden], .cv-more[hidden], .sat-src[hidden], .sat-tools button[hidden] { display: none; } /* display 규칙이 hidden 속성을 덮어써서 지도를 가리던 문제 */
   .cv-legend { margin: 14px 2px 8px; font-size: 12.5px; color: var(--muted); }
   .cv-legend .p3, .cv-table td.p3 { color: #2b6cb0; } .cv-legend .p5, .cv-table td.p5 { color: #b83a2e; }
   .cv-card { background: #fff; border: 1px solid var(--border); border-radius: 18px; overflow: hidden; margin-bottom: 12px; box-shadow: var(--shadow-sm); }
@@ -2290,12 +2296,14 @@
       <button type="button" class="he-back" onclick="document.getElementById('satDialog').close()" title="닫기">‹</button>
       <div class="he-titles"><h2 id="satTitle">위성보기</h2></div>
       <div class="sat-tools">
+        <button type="button" id="sat-hole-btn" class="on" onclick="toggleSatHoles()" hidden>홀</button>
         <button type="button" id="sat-label-btn" class="on" onclick="toggleSatLabels()">라벨</button>
         <button type="button" onclick="recenterSat()" aria-label="골프장으로 돌아가기">⌖</button>
       </div>
     </header>
     <div style="position:relative; flex:1; min-height:0; display:flex;">
       <div class="sat-map" id="satMap"></div>
+      <div class="sat-src" id="satSrc" hidden></div>
       <div class="sat-msg" id="satMsg" hidden></div>
     </div>
   </div>
@@ -4507,23 +4515,24 @@ const SAT_APP_ORIGIN = 'https://golf.lifedeck.dev';
 let satMap = null;
 let satLabels = null;
 let satCenter = null;
+let satBounds = null;
+let satMarkers = null;
+let satHoleLayer = null;
 let satKey = null;
 let leafletLoading = null;
 
 function loadLeaflet() {
   if (window.L) return Promise.resolve();
   if (leafletLoading) return leafletLoading;
-  leafletLoading = new Promise((resolve, reject) => {
-    const css = document.createElement('link');
-    css.rel = 'stylesheet';
-    css.href = 'https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css';
-    document.head.appendChild(css);
-    const s = document.createElement('script');
-    s.src = 'https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js';
-    s.onload = () => resolve();
-    s.onerror = () => { leafletLoading = null; reject(new Error('지도 라이브러리를 불러오지 못했어요')); };
-    document.head.appendChild(s);
+  // 스타일(타일 위치 잡기)과 스크립트를 둘 다 받은 뒤에 지도를 만든다
+  const load = (el) => new Promise((resolve, reject) => {
+    el.onload = () => resolve();
+    el.onerror = () => reject(new Error('지도 라이브러리를 불러오지 못했어요'));
+    document.head.appendChild(el);
   });
+  const css = Object.assign(document.createElement('link'), { rel: 'stylesheet', href: 'https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css' });
+  const js = Object.assign(document.createElement('script'), { src: 'https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js' });
+  leafletLoading = Promise.all([load(css), load(js)]).catch((e) => { leafletLoading = null; throw e; });
   return leafletLoading;
 }
 
@@ -4552,19 +4561,22 @@ async function openCourseSatellite() {
       api(`/api/course-info/coords?courseName=${encodeURIComponent(name)}`),
     ]);
     satKey = keyRes.key;
-    const c = coordRes.coords;
+    const loc = coordRes;
+    const c = loc.coords;
     if (!c) { showSatMsg('이 골프장의 위치를 찾지 못했어요.'); return; }
     satCenter = [c.lat, c.lon];
+    satBounds = loc.bounds || null;
     const base = `https://api.vworld.kr/req/wmts/1.0.0/${satKey}`;
     if (!satMap) {
       satMap = L.map('satMap', { zoomControl: true, attributionControl: true, minZoom: 7, maxZoom: 19 });
-      L.tileLayer(`${base}/Satellite/{z}/{y}/{x}.jpeg`, { maxNativeZoom: 19, maxZoom: 19, attribution: '© 국토교통부 브이월드' }).addTo(satMap);
+      L.tileLayer(`${base}/Satellite/{z}/{y}/{x}.jpeg`, { maxNativeZoom: 19, maxZoom: 19, attribution: '© 국토교통부 브이월드 · 홀 위치 © OpenStreetMap' }).addTo(satMap);
       satLabels = L.tileLayer(`${base}/Hybrid/{z}/{y}/{x}.png`, { maxNativeZoom: 19, maxZoom: 19 }).addTo(satMap);
       document.getElementById('sat-label-btn').classList.add('on');
     }
     showSatMsg('');
     satMap.invalidateSize();
-    satMap.setView(satCenter, 16);
+    drawSatMarkers(loc, title);
+    recenterSat();
   } catch (e) {
     showSatMsg(`위성 지도를 열지 못했어요.<br>${escapeHtml(e.message)}`);
   }
@@ -4578,7 +4590,52 @@ function toggleSatLabels() {
 }
 
 function recenterSat() {
-  if (satMap && satCenter) satMap.setView(satCenter, 16);
+  if (!satMap) return;
+  if (satBounds) satMap.fitBounds(satBounds, { padding: [28, 28], maxZoom: 17 });
+  else if (satCenter) satMap.setView(satCenter, 16);
+}
+
+/** 위치 표시: 홀 좌표가 있으면 홀 번호(그린)·티 점·티→그린 선 + 클럽하우스, 없으면 골프장 핀 하나. */
+function drawSatMarkers(loc, title) {
+  if (satMarkers) satMarkers.remove();
+  if (satHoleLayer) satHoleLayer.remove();
+  satMarkers = L.layerGroup().addTo(satMap);
+  satHoleLayer = null;
+  const pin = (lat, lon, text, cls) => L.marker([lat, lon], {
+    icon: L.divIcon({ className: '', html: `<span class="sat-pin ${cls || ''}">${text}</span>`, iconSize: [0, 0] }),
+    zIndexOffset: 1000,
+  }).addTo(satMarkers);
+  const holeBtn = document.getElementById('sat-hole-btn');
+  const src = document.getElementById('satSrc');
+  if (loc.source === 'holes' && loc.holes?.length) {
+    satHoleLayer = L.layerGroup().addTo(satMap);
+    for (const h of loc.holes) {
+      if (h.tee) {
+        L.polyline([[h.tee.lat, h.tee.lon], [h.green.lat, h.green.lon]], { color: '#fff', weight: 1.5, opacity: 0.75, dashArray: '4 5' }).addTo(satHoleLayer);
+        L.circleMarker([h.tee.lat, h.tee.lon], { radius: 3.5, color: '#fff', weight: 1.5, fillColor: '#1d5a39', fillOpacity: 1 }).addTo(satHoleLayer);
+      }
+      const cls = h.par === 3 ? 'p3' : h.par >= 5 ? 'p5' : '';
+      L.marker([h.green.lat, h.green.lon], { icon: L.divIcon({ className: '', html: `<div class="sat-hole ${cls}">${h.no}</div>`, iconSize: [24, 24], iconAnchor: [12, 12] }) })
+        .bindTooltip(`${escapeHtml(h.course || '')} ${h.no}H · 파${h.par}`, { direction: 'top', offset: [0, -12] })
+        .addTo(satHoleLayer);
+    }
+    if (loc.clubhouse) pin(loc.clubhouse.lat, loc.clubhouse.lon, '🏠 클럽하우스', 'house');
+    holeBtn.hidden = false;
+    holeBtn.classList.add('on');
+    src.textContent = `홀 위치 표시 · ${loc.holes.length}홀 (번호는 그린)`;
+  } else {
+    pin(loc.coords.lat, loc.coords.lon, `⛳ ${escapeHtml(title)}`);
+    holeBtn.hidden = true;
+    src.textContent = loc.source === 'address' ? '코스DB 주소 기준 위치' : '장소 검색 기준 위치(대략)';
+  }
+  src.hidden = false;
+}
+
+function toggleSatHoles() {
+  if (!satMap || !satHoleLayer) return;
+  const btn = document.getElementById('sat-hole-btn');
+  if (satMap.hasLayer(satHoleLayer)) { satMap.removeLayer(satHoleLayer); btn.classList.remove('on'); }
+  else { satHoleLayer.addTo(satMap); btn.classList.add('on'); }
 }
 
 function toggleCourseViewMore(btn) {
