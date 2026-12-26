@@ -58,6 +58,10 @@ function enqueueHole(i) {
 const touchHole = (i) => { R.holeT[i] = nowIso(); saveRound(); enqueueHole(i); };
 
 function overrideFor(idx) { return OV[idx] || { tee: null, hazards: [] }; }
+// 스코어카드 거리 기준 티: 양평TPC는 시제품 그대로 챔피언티, 나머지(전국 코스DB)는 화이트티
+const cardTee = () => (course.id === 'yptpc' ? '챔피언티' : '화이트티');
+// 티 위치 설명: 기본값(owner=base)은 OSM 백티를 화이트 거리로 당긴 자리
+const teeLabel = (H) => (!H.tee ? '지도에 등록된' : overrideFor(H.idx).owner === 'base' ? '화이트 거리에 맞춘' : '직접 지정한');
 function saveOverride(idx, o) {
   OV[idx] = { ...o, updatedAt: nowIso() };
   store.set('jd3d-ov-' + course.id, OV);
@@ -85,7 +89,7 @@ async function start() {
   // 보정값: 서버 값과 기기 값 중 최신
   OV = store.get('jd3d-ov-' + course.id, {});
   for (const [idx, o] of Object.entries(loaded.data.overrides || {})) {
-    if (!OV[idx] || (o.updatedAt && o.updatedAt > (OV[idx].updatedAt || ''))) OV[idx] = { tee: o.tee, hazards: o.hazards || [], updatedAt: o.updatedAt };
+    if (!OV[idx] || (o.updatedAt && o.updatedAt > (OV[idx].updatedAt || ''))) OV[idx] = { tee: o.tee, hazards: o.hazards || [], updatedAt: o.updatedAt, owner: o.owner };
   }
   store.set('jd3d-ov-' + course.id, OV);
   LAST = store.get('jd3d-last-' + course.id, {});
@@ -480,10 +484,10 @@ function main(engine) {
     if (mode === 'done' && d) $('medal').innerHTML = `<div><b>${K.scoreName(d.s - H.par)}</b><small>+${K.holePoints(H, d)}점</small></div>`;
     $('hint').textContent = teem ? '누르면 티 이동 · 두 손가락(마우스는 오른쪽 버튼)으로 지도 이동' : hzm ? '누르면 추가, 다시 누르면 삭제' : mark ? '공이 놓인 자리를 누르세요' : mode === 'plan' ? '누르면 겨냥 · 끌면 회전' : '';
     $('side').innerHTML = card || hzm || teem ? '' : '<h2 style="font-size:17px">스코어카드</h2>' + table();
-    $('foot').textContent = `${G.real ? '지도 국토교통부 브이월드 · ' : ''}홀·그린 위치 © OpenStreetMap 기여자(ODbL) · 고도 Mapzen Terrain Tiles. 이 홀은 스코어카드 챔피언티 ${H.card}m, ${H.tee ? '직접 지정한' : '지도에 등록된'} 티 기준 ${round(H.L)}m입니다. 페어웨이 폭과 OB 선${H.obtEstimated && H.par > 3 ? '·특설티' : ''}는 추정값입니다.`;
+    $('foot').textContent = `${G.real ? '지도 국토교통부 브이월드 · ' : ''}홀·그린 위치 © OpenStreetMap 기여자(ODbL) · 고도 Mapzen Terrain Tiles. 이 홀은 스코어카드 ${cardTee()} ${H.card}m, ${teeLabel(H)} 티 기준 ${round(H.L)}m입니다. 페어웨이 폭과 OB 선${H.obtEstimated && H.par > 3 ? '·특설티' : ''}는 추정값입니다.`;
     if (teem) {
       const df = round(H.L - H.card);
-      B.innerHTML = `<h2>${cn} ${hn}번 티박스 지정</h2><p style="margin:6px 0 10px">지도에서 티박스를 누르면 그 자리로 옮깁니다. 거리와 추천도 바로 바뀌고, 다른 기기에도 같이 보입니다.</p><div id="dist"><div><div class="l">${H.tee ? '지정한 티' : '지도에 등록된 티'}에서 홀 길이</div><div class="big">${D(H.L)}<small>${U()}</small></div></div><div class="play"><div class="l">챔피언티 ${D(H.card)}${U()}</div><b>${df > 0 ? '+' : df < 0 ? '−' : ''}${D(abs(df))}</b><p>${df > 0 ? '더 깁니다' : df < 0 ? '더 짧습니다' : '같습니다'}</p></div></div>
+      B.innerHTML = `<h2>${cn} ${hn}번 티박스 지정</h2><p style="margin:6px 0 10px">지도에서 티박스를 누르면 그 자리로 옮깁니다. 거리와 추천도 바로 바뀌고, 다른 기기에도 같이 보입니다.</p><div id="dist"><div><div class="l">${teeLabel(H)} 티에서 홀 길이</div><div class="big">${D(H.L)}<small>${U()}</small></div></div><div class="play"><div class="l">${cardTee()} ${D(H.card)}${U()}</div><b>${df > 0 ? '+' : df < 0 ? '−' : ''}${D(abs(df))}</b><p>${df > 0 ? '더 깁니다' : df < 0 ? '더 짧습니다' : '같습니다'}</p></div></div>
       <div class="act" style="grid-template-columns:minmax(0,1fr) 128px"><button class="go" data-a="tee">완료</button><button class="sec" data-a="teeR" ${H.tee ? '' : 'disabled'}>원래 위치로</button></div><div class="row"><button class="link" data-a="teeG">현재 위치를 티로</button><button class="link" data-a="copy">지정한 좌표 복사</button></div>`;
       return;
     }
@@ -493,7 +497,7 @@ function main(engine) {
     }
     if (card) {
       const tot = sum(R.done, (x) => x.s);
-      B.innerHTML = `<h2>양평TPC ${tot ? `· ${tot}타 (${sgn(pm())})` : ''}</h2><p style="font-size:13px;color:var(--mut)">${R.date} · ${subName(R.out)} → ${subName(R.in)} · ${real() ? '실제 라운드(기록 탭에 저장)' : '연습(통계 제외)'}</p>${table()}<div class="holes">${HOLES.map((h, i) => `<button data-a="hole" data-v="${i}" aria-current="${i === R.hole}" class="${R.done[i] ? 'dn' : ''}">${i + 1}</button>`).join('')}</div>
+      B.innerHTML = `<h2>${esc(course.name)} ${tot ? `· ${tot}타 (${sgn(pm())})` : ''}</h2><p style="font-size:13px;color:var(--mut)">${R.date} · ${subName(R.out)} → ${subName(R.in)} · ${real() ? '실제 라운드(기록 탭에 저장)' : '연습(통계 제외)'}</p>${table()}<div class="holes">${HOLES.map((h, i) => `<button data-a="hole" data-v="${i}" aria-current="${i === R.hole}" class="${R.done[i] ? 'dn' : ''}">${i + 1}</button>`).join('')}</div>
       ${real() ? `<div class="act" style="grid-template-columns:1fr 1fr"><button class="sec" data-a="app">기존 입력 화면</button><button class="go" data-a="finishR" ${allDone() ? '' : 'disabled'}>라운드 종료</button></div>` : ''}
       <p style="font-weight:800;margin:14px 0 6px">코스 조합으로 새 연습 라운드</p><div class="pick"><select id="c-f" aria-label="전반 코스">${course.subCourses.map((c, i) => `<option value="${i}" ${R.out === i ? 'selected' : ''}>전반 ${c}</option>`).join('')}</select><select id="c-b" aria-label="후반 코스">${course.subCourses.map((c, i) => `<option value="${i}" ${R.in === i ? 'selected' : ''}>후반 ${c}</option>`).join('')}</select><button class="sec" data-a="start">시작</button></div><div class="row"><button class="link" data-a="card">닫기</button><a class="link" href="/">JD Golf 홈</a></div>`;
       return;
