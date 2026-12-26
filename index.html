@@ -1149,6 +1149,23 @@
   .sat-pin.house { background: #fff; color: var(--green-dark); border-color: var(--green-dark); }
   .sat-src { position: absolute; left: 10px; bottom: 22px; z-index: 450; background: rgba(14,40,27,.82); color: #fff; font-size: 11.5px; font-weight: 700; border-radius: 999px; padding: 4px 10px; pointer-events: none; }
   .sat-msg[hidden], .cv-more[hidden], .sat-src[hidden], .sat-tools button[hidden] { display: none; } /* display 규칙이 hidden 속성을 덮어써서 지도를 가리던 문제 */
+  /* 3D 홀 그리기(위성보기 아래 패널) */
+  .sat-draw { flex: 0 0 auto; background: var(--bg, #f6f4ee); border-top: 2px solid var(--green); padding: 8px 10px calc(10px + env(safe-area-inset-bottom)); max-height: 46vh; overflow-y: auto; }
+  .sat-draw[hidden] { display: none; }
+  .sd-subs, .sd-holes { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 6px; }
+  .sd-subs button, .sd-holes button { flex: 0 0 auto; border: 1px solid var(--border); background: #fff; border-radius: 10px; height: 34px; padding: 0 10px; font-size: 13px; font-weight: 800; color: var(--text); cursor: pointer; }
+  .sd-holes button { width: 34px; padding: 0; }
+  .sd-subs button.on, .sd-holes button.on { background: var(--green-dark); color: #fff; border-color: var(--green-dark); }
+  .sd-holes button.done:not(.on) { background: #e3f3d4; border-color: #9fcf7c; }
+  .sd-info { font-size: 13.5px; line-height: 1.5; margin: 2px 2px 8px; }
+  .sd-hint { font-size: 12.5px; color: var(--muted); }
+  .sd-ok { color: var(--green); font-weight: 800; }
+  .sd-btns { display: flex; gap: 6px; }
+  .sd-btns button { flex: 1; height: 42px; border-radius: 12px; border: 1px solid var(--border); background: #fff; font-weight: 800; font-size: 14px; cursor: pointer; }
+  .sd-btns button.pri { background: var(--green-dark); color: #fff; border-color: var(--green-dark); flex: 1.4; }
+  .sd-btns button:disabled { opacity: .45; }
+  .sd-play { margin-top: 8px; font-size: 12.5px; color: var(--muted); display: flex; justify-content: space-between; gap: 8px; align-items: center; }
+  .sd-play a { font-weight: 800; color: var(--green-dark); white-space: nowrap; }
   .cv-legend { margin: 14px 2px 8px; font-size: 12.5px; color: var(--muted); }
   .cv-legend .p3, .cv-table td.p3 { color: #2b6cb0; } .cv-legend .p5, .cv-table td.p5 { color: #b83a2e; }
   .cv-card { background: #fff; border: 1px solid var(--border); border-radius: 18px; overflow: hidden; margin-bottom: 12px; box-shadow: var(--shadow-sm); }
@@ -2297,6 +2314,7 @@
       <div class="he-titles"><h2 id="satTitle">위성보기</h2></div>
       <div class="sat-tools">
         <button type="button" id="sat-hole-btn" class="on" onclick="toggleSatHoles()" hidden>홀</button>
+        <button type="button" id="sat-draw-btn" onclick="toggleSatDraw()" hidden title="3D 홀 그리기">✏️ 3D</button>
         <button type="button" id="sat-label-btn" class="on" onclick="toggleSatLabels()">라벨</button>
         <button type="button" onclick="recenterSat()" aria-label="골프장으로 돌아가기">⌖</button>
       </div>
@@ -2306,6 +2324,7 @@
       <div class="sat-src" id="satSrc" hidden></div>
       <div class="sat-msg" id="satMsg" hidden></div>
     </div>
+    <div class="sat-draw" id="satDraw" hidden></div>
   </div>
 </dialog>
 
@@ -4572,10 +4591,13 @@ async function openCourseSatellite() {
       L.tileLayer(`${base}/Satellite/{z}/{y}/{x}.jpeg`, { maxNativeZoom: 19, maxZoom: 19, attribution: '© 국토교통부 브이월드 · 홀 위치 © OpenStreetMap' }).addTo(satMap);
       satLabels = L.tileLayer(`${base}/Hybrid/{z}/{y}/{x}.png`, { maxNativeZoom: 19, maxZoom: 19 }).addTo(satMap);
       document.getElementById('sat-label-btn').classList.add('on');
+      satMap.on('click', satDrawClick);
     }
     showSatMsg('');
     satMap.invalidateSize();
     drawSatMarkers(loc, title);
+    if (satDraw) closeSatDraw();
+    document.getElementById('sat-draw-btn').hidden = !courseViewState?.db;
     recenterSat();
   } catch (e) {
     showSatMsg(`위성 지도를 열지 못했어요.<br>${escapeHtml(e.message)}`);
@@ -4636,6 +4658,155 @@ function toggleSatHoles() {
   const btn = document.getElementById('sat-hole-btn');
   if (satMap.hasLayer(satHoleLayer)) { satMap.removeLayer(satHoleLayer); btn.classList.remove('on'); }
   else { satHoleLayer.addTo(satMap); btn.classList.add('on'); }
+}
+
+// ===== 3D 홀 그리기: OSM에 홀 데이터가 없는 골프장을 위성지도에서 티 → (꺾이는 곳) → 그린 가운데를 찍어 3D 코스로 만든다 =====
+// 서버(src/course3dDraw.js)가 고도를 붙여 c3d_hole로 저장 → 3D 라운드 화면에서 그대로 쓴다. 코스 9홀을 다 그리면 그 코스로 3D를 칠 수 있다.
+let satDraw = null; // { id, name, subs:[{name, holes:[{idx,no,par,card,line}]}], si, k, pts:[[lat,lon]], busy }
+let satDrawLayer = null;
+let satDrawCur = null;
+
+const satDrawLen = (pts) => pts.reduce((t, p, i) => (i ? t + satMap.distance(pts[i - 1], p) : 0), 0);
+
+async function toggleSatDraw() {
+  const btn = document.getElementById('sat-draw-btn');
+  if (satDraw) { closeSatDraw(); return; }
+  btn.disabled = true;
+  try {
+    const st = await api('/api/course3d/draft', { method: 'POST', body: JSON.stringify({ courseName: courseViewState?.name, officialName: courseViewState?.db?.courseName }) });
+    satDraw = { id: st.course.id, name: st.course.name, subs: st.subs, si: 0, k: 0, pts: [] };
+    const first = satDraw.subs.findIndex((s) => s.holes.some((h) => !h.line));
+    if (first >= 0) { satDraw.si = first; satDraw.k = satDraw.subs[first].holes.findIndex((h) => !h.line); }
+    btn.classList.add('on');
+    document.getElementById('satDraw').hidden = false;
+    satMap.invalidateSize();
+    drawSatDrawLayer();
+    renderSatDraw();
+    course3dList = null; // 라운드 시작 화면의 3D 목록을 다시 받게
+  } catch (e) {
+    showToast('3D 홀 그리기를 시작하지 못했어요: ' + e.message);
+  } finally {
+    btn.disabled = false;
+  }
+}
+
+function closeSatDraw() {
+  satDraw = null;
+  document.getElementById('sat-draw-btn').classList.remove('on');
+  document.getElementById('satDraw').hidden = true;
+  if (satDrawLayer) { satDrawLayer.remove(); satDrawLayer = null; }
+  if (satDrawCur) { satDrawCur.remove(); satDrawCur = null; }
+  if (satMap) satMap.invalidateSize();
+}
+
+/** 이미 그린 홀들(연두 선 + 그린에 홀 번호) */
+function drawSatDrawLayer() {
+  if (satDrawLayer) satDrawLayer.remove();
+  satDrawLayer = L.layerGroup().addTo(satMap);
+  satDraw.subs.forEach((s, si) => s.holes.forEach((h, k) => {
+    if (!h.line?.length) return;
+    const ll = h.line.map((q) => [q[1], q[0]]), cur = si === satDraw.si && k === satDraw.k;
+    L.polyline(ll, { color: cur ? '#ffb020' : '#c8f560', weight: cur ? 4 : 3, opacity: 0.95 }).addTo(satDrawLayer);
+    const g = ll[ll.length - 1];
+    L.marker(g, { interactive: false, icon: L.divIcon({ className: '', html: `<div class="sat-hole">${h.no}</div>`, iconSize: [24, 24], iconAnchor: [12, 12] }) }).addTo(satDrawLayer);
+  }));
+}
+
+/** 지금 찍고 있는 점들 */
+function drawSatDrawCur() {
+  if (satDrawCur) satDrawCur.remove();
+  satDrawCur = L.layerGroup().addTo(satMap);
+  const p = satDraw.pts;
+  if (p.length > 1) L.polyline(p, { color: '#fff', weight: 3, dashArray: '6 6' }).addTo(satDrawCur);
+  p.forEach((q, i) => L.circleMarker(q, {
+    radius: i === 0 || i === p.length - 1 ? 7 : 5, weight: 2, color: '#fff',
+    fillColor: i === 0 ? '#1d5a39' : i === p.length - 1 && p.length > 1 ? '#d33' : '#888', fillOpacity: 1, interactive: false,
+  }).addTo(satDrawCur));
+}
+
+function renderSatDraw() {
+  const el = document.getElementById('satDraw');
+  if (!satDraw) return;
+  const s = satDraw.subs[satDraw.si], h = s.holes[satDraw.k], p = satDraw.pts;
+  const len = p.length > 1 ? Math.round(satDrawLen(p)) : 0;
+  const ready = satDraw.subs.map((x, i) => (x.holes.every((y) => y.line) ? i : -1)).filter((i) => i >= 0);
+  el.innerHTML = `
+    <div class="sd-subs">${satDraw.subs.map((x, i) => `<button type="button" class="${i === satDraw.si ? 'on' : ''}" onclick="satDrawPick(${i},-1)">${escapeHtml(x.name)} <small>${x.holes.filter((y) => y.line).length}/9</small></button>`).join('')}</div>
+    <div class="sd-holes">${s.holes.map((x, k) => `<button type="button" class="${k === satDraw.k ? 'on' : ''} ${x.line ? 'done' : ''}" onclick="satDrawPick(${satDraw.si},${k})">${x.no}</button>`).join('')}</div>
+    <div class="sd-info"><b>${escapeHtml(s.name)} ${h.no}번</b> · 파${h.par ?? '?'}${h.card ? ` · 스코어카드 ${h.card}m` : ''}${h.line ? ' · <span class="sd-ok">그림 ✓</span>' : ''}
+      <div class="sd-hint">${p.length ? `찍은 선 <b>${len}m</b> · ${p.length}점 (마지막 점 = 그린 가운데)` : '지도에서 <b>티</b> → (휘는 홀이면 꺾이는 곳) → <b>그린 가운데</b> 순서로 누르세요'}</div></div>
+    <div class="sd-btns">
+      <button type="button" onclick="satDrawUndo()" ${p.length ? '' : 'disabled'}>↶ 되돌리기</button>
+      ${h.line ? `<button type="button" onclick="satDrawDelete()">지우기</button>` : ''}
+      <button type="button" class="pri" onclick="satDrawSave()" ${p.length > 1 && !satDraw.busy ? '' : 'disabled'}>${satDraw.busy ? '저장 중…' : '저장'}</button>
+    </div>
+    ${ready.length ? `<div class="sd-play">3D로 칠 수 있는 코스: ${ready.map((i) => escapeHtml(satDraw.subs[i].name)).join('·')}
+      <a href="/round3d?round=${crypto.randomUUID()}&new=1&c=${satDraw.id}&o=${ready[0]}&i=${ready[1] ?? ready[0]}&d=${todayLocalStr()}&k=practice">3D 연습 ›</a></div>` : ''}`;
+}
+
+function satDrawPick(si, k) {
+  satDraw.si = si;
+  satDraw.k = k >= 0 ? k : Math.max(0, satDraw.subs[si].holes.findIndex((h) => !h.line));
+  satDraw.pts = [];
+  drawSatDrawCur();
+  drawSatDrawLayer();
+  renderSatDraw();
+  const h = satDraw.subs[satDraw.si].holes[satDraw.k];
+  if (h.line?.length) satMap.fitBounds(h.line.map((q) => [q[1], q[0]]), { padding: [60, 60], maxZoom: 18 });
+}
+
+function satDrawClick(e) {
+  if (!satDraw || satDraw.busy) return;
+  if (satDraw.pts.length >= 12) { showToast('점은 12개까지 찍을 수 있어요'); return; }
+  satDraw.pts.push([e.latlng.lat, e.latlng.lng]);
+  drawSatDrawCur();
+  renderSatDraw();
+}
+
+function satDrawUndo() {
+  satDraw.pts.pop();
+  drawSatDrawCur();
+  renderSatDraw();
+}
+
+async function satDrawSave() {
+  const s = satDraw.subs[satDraw.si], h = s.holes[satDraw.k];
+  satDraw.busy = true;
+  renderSatDraw();
+  try {
+    const r = await api(`/api/course3d/${satDraw.id}/holes/${h.idx}`, { method: 'PUT', body: JSON.stringify({ points: satDraw.pts.map((q) => [q[1], q[0]]) }) });
+    h.line = satDraw.pts.map((q) => [q[1], q[0]]);
+    satDraw.pts = [];
+    const gap = h.card ? r.length - h.card : 0;
+    showToast(`${s.name} ${h.no}번 저장 (${r.length}m${h.card && Math.abs(gap) > h.card * 0.2 ? ` · 스코어카드 ${h.card}m와 ${gap > 0 ? '+' : ''}${gap}m 차이 - 티·그린 위치를 확인해 주세요` : ''})`);
+    // 다음 안 그린 홀로
+    const next = s.holes.findIndex((x, k) => k > satDraw.k && !x.line);
+    if (next >= 0) satDraw.k = next;
+    else {
+      const ns = satDraw.subs.findIndex((x) => x.holes.some((y) => !y.line));
+      if (ns >= 0) { satDraw.si = ns; satDraw.k = satDraw.subs[ns].holes.findIndex((y) => !y.line); }
+    }
+  } catch (e) {
+    showToast('저장 실패: ' + e.message);
+  } finally {
+    satDraw.busy = false;
+    drawSatDrawCur();
+    drawSatDrawLayer();
+    renderSatDraw();
+  }
+}
+
+async function satDrawDelete() {
+  const s = satDraw.subs[satDraw.si], h = s.holes[satDraw.k];
+  if (!confirm(`${s.name} ${h.no}번 3D 홀을 지울까요?`)) return;
+  try {
+    await api(`/api/course3d/${satDraw.id}/holes/${h.idx}`, { method: 'DELETE' });
+    h.line = null;
+    drawSatDrawLayer();
+    renderSatDraw();
+  } catch (e) {
+    showToast('지우지 못했어요: ' + e.message);
+  }
 }
 
 function toggleCourseViewMore(btn) {
@@ -5094,7 +5265,9 @@ function updateRoundStart3d() {
   const row = document.getElementById('rs-3d-row');
   if (!row) return;
   const name = roundStartSelectedCourse?.name || roundStartChosenName || document.getElementById('roundstart-course-input').value.trim();
-  row.hidden = !match3dCourse(name);
+  const c = match3dCourse(name);
+  // 직접 그리는 중인 골프장은 9홀을 다 그린 코스가 하나라도 있어야 보여준다(subHoles 없으면 예전 서버 = 전부 완성)
+  row.hidden = !c || !(c.subHoles || c.subCourses.map(() => 9)).some((n) => n >= 9);
 }
 /** 실제 라운드: 기존 스코어 기록을 만들고(같은 id로 3D 기록과 연결) 3D 화면으로. 연습: 기록 없이 3D 화면으로(통계 제외). */
 async function start3dRound(kind) {
@@ -5105,13 +5278,20 @@ async function start3dRound(kind) {
   const o = sub3dIndex(c, outName);
   // 9홀 코스 하나뿐인 골프장(예: 태광 대중제 = 동코스)은 후반 선택이 없다 → 같은 코스로 본다
   const i = inName ? sub3dIndex(c, inName) : roundStartHoles.length === 9 ? o : -1;
+  const done = (k) => (c.subHoles ? c.subHoles[k] >= 9 : true);
+  const ready = c.subCourses.filter((_, k) => done(k));
+  if (o >= 0 && i >= 0 && (!done(o) || !done(i))) {
+    const k = !done(o) ? o : i;
+    showToast(`${c.subCourses[k]} 코스는 3D 홀을 아직 ${c.subHoles[k]}/9개만 그렸어요. 골프장 보기 → 위성 → ✏️ 3D에서 그리거나 ${ready.join('·')} 중에서 골라 주세요`);
+    return;
+  }
   // 전반·후반이 같은 코스면 3D는 그 코스를 두 바퀴 도는 18홀로 친다 - 기록도 18홀로 만든다
   if (o >= 0 && o === i && roundStartHoles.length === 9) {
     const sc = roundStartHoles[0].srcSc;
     if (sc) buildRoundStartHolesFromSubCourses([sc, sc]);
   }
   if (o < 0 || i < 0 || roundStartHoles.length !== 18) {
-    showToast(`3D는 ${c.subCourses.join('·')} 중 두 코스(같은 코스 두 바퀴도 됨)로 18홀을 골라야 해요`);
+    showToast(`3D는 ${ready.join('·')} 중 두 코스(같은 코스 두 바퀴도 됨)로 18홀을 골라야 해요`);
     return;
   }
   const date = document.getElementById('roundstart-date').value || todayLocalStr();

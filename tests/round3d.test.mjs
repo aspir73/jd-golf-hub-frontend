@@ -162,3 +162,15 @@ test('지도 실패: 키 없음·키 거부·연결 실패·시간 초과는 그
   assert.equal(chooseEngine({ ...ok, origin: 'https://jd-golf-hub.jaedong-jung.workers.dev' }).engine, 'three');
   assert.equal(chooseEngine({ ...ok, viewerReady: true }).engine, 'vworld');
 });
+
+test('직접 그리는 중인 코스: 홀이 빠져 있어도 있는 홀은 idx 자리 그대로 만들어진다', () => {
+  // 둘째 코스(idx 9~17)만 있고 나머지는 아직 안 그린 상태
+  const part = { ...data, holes: data.holes.filter((h) => h.idx >= 9 && h.idx < 18) };
+  const c = K.makeCourse(part);
+  assert.equal(c.holes[0], undefined);
+  assert.equal(c.holes[9].idx, 9);
+  const H = K.buildGrid(K.buildHole(c, 12, 4));
+  assert.equal(H.par, data.holes[12].par);
+  assert.equal(K.lieAt(H, H.px, H.pf), 'green');
+  assert.ok(H.oth.every((o) => o && o.l.length), '다른 홀 목록에 빈 자리가 없다');
+});
