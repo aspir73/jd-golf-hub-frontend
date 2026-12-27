@@ -1,6 +1,6 @@
 // JD Golf 3D 라운드 - 화면 모듈. 시제품의 화면·조작을 옮기고, 기록은 기기 저장 → 저장 대기열 → 서버(D1 + 기존 스코어 기록)로 보낸다.
 import * as K from './calc.js';
-import { jsonStore, createOutbox, loadCourse, loadClubBag, apiGet, uuid, chooseEngine, ENGINE_REASON, APP_ORIGIN } from './data.js';
+import { jsonStore, createOutbox, loadCourse, loadClubBag, apiGet, uuid, chooseEngine, ENGINE_REASON, APP_ORIGIN, cleanupStorage } from './data.js';
 import { threeEngine, vworldEngine } from './map.js';
 
 const THREE = self.THREE;
@@ -9,7 +9,7 @@ const { sin, cos, hypot, atan2, PI, max, min, abs, exp, log, round, floor, rando
 const { clamp, ss, mix, wrapA, D2R, LIE_KO: KO } = K;
 const calm = matchMedia('(prefers-reduced-motion:reduce)').matches;
 const COMP = ['북', '북동', '동', '남동', '남', '남서', '서', '북서'];
-const store = jsonStore();
+const store = jsonStore(undefined, { onFull: () => tidy(true) }); // 저장공간이 꽉 차면 서버에 있는 것부터 비우고 다시 저장
 let tt = 0;
 const toast = (m) => { const t = $('toast'); t.textContent = m; t.hidden = false; clearTimeout(tt); tt = setTimeout(() => (t.hidden = true), 4200); };
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -33,6 +33,13 @@ let P = { wind: [2, 6], comp: false, ghost: true, yd: false, gps: false, ...stor
 let course, CTX, R, OV, LAST, HOLES = [], H, G;
 const savePrefs = () => store.set('jd3d-prefs', P);
 const roundKey = (id) => 'jd3d-round-' + id;
+/** 기기 저장공간 정리(data.js planCleanup). full = 꽉 차서 저장이 실패한 경우 */
+function tidy(full = false) {
+  try {
+    const r = cleanupStorage({ current: R?.id || store.get('jd3d-current') || '', pending: outbox.pendingKeys(), full });
+    if (r.removed) console.info(`[3D] 기기 정리: ${r.removed}개, 약 ${Math.round(r.chars / 1024)}KB`);
+  } catch { /* 정리는 실패해도 플레이에 영향 없음 */ }
+}
 const saveRound = () => { R.updatedAt = nowIso(); store.set(roundKey(R.id), R); store.set('jd3d-current', R.id); };
 
 function newRound({ id = uuid(), courseId, kind, out, inn, date }) {
@@ -70,8 +77,13 @@ function saveOverride(idx, o) {
 }
 const buildH = (i) => K.buildHole(course, K.seqToIdx(R.out, R.in, i + 1), (i % 9) + 1, overrideFor(K.seqToIdx(R.out, R.in, i + 1)).tee, overrideFor(K.seqToIdx(R.out, R.in, i + 1)).hazards);
 const localShots = (i) => (i === R.hole && H ? K.localizeShots(H, R.shots[i]) : K.localizeShots(buildH(i), R.shots[i]));
+/** 코스 9홀이 다 있는지(직접 그리는 중인 골프장은 덜 그린 코스가 있다) */
+const subReady = (k) => k >= 0 && k < course.subCourses.length && Array.from({ length: 9 }, (_, n) => course.holes[k * 9 + n]).every(Boolean);
+const NOT_DRAWN = '아직 3D 홀을 다 그리지 않은 코스예요.<br>JD Golf → 골프장 보기 → 🛰️ 위성 → ✏️ 3D에서 그려 주세요.';
 function setHoles() {
+  if (!subReady(R.out) || !subReady(R.in)) return false;
   HOLES = Array.from({ length: 18 }, (_, i) => { const idx = K.seqToIdx(R.out, R.in, i + 1), src = course.holes[idx]; return { idx, par: src.par, card: src.card, sub: src.sub }; });
+  return true;
 }
 
 /* ================= 시작 ================= */
@@ -82,6 +94,10 @@ async function start() {
   let loaded;
   try { loaded = await loadCourse(cid, store); } catch (e) {
     $('load').innerHTML = `<div style="text-align:center;padding:0 24px">코스 데이터를 받지 못했습니다.<br>인터넷에 연결된 상태에서 다시 열어 주세요.<br><a class="link" href="/">JD Golf로 돌아가기</a></div>`;
+    return;
+  }
+  if (!loaded.data.holes?.length) {
+    $('load').innerHTML = `<div style="text-align:center;padding:0 24px;max-width:290px;margin:0 auto">${NOT_DRAWN}<br><a class="link" href="/">JD Golf로 돌아가기</a></div>`;
     return;
   }
   course = K.makeCourse(loaded.data);
@@ -108,10 +124,17 @@ async function start() {
     saveRound();
   } else {
     R = store.get(roundKey(store.get('jd3d-current') || '')) || null;
-    if (!R || R.courseId !== course.id) { R = newRound({ courseId: course.id, kind: 'practice', out: 0, inn: 1 }); saveRound(); enqueueRoundStart(); }
+    if (!R || R.courseId !== course.id) {
+      const rs = course.subCourses.map((_, k) => k).filter(subReady);
+      R = newRound({ courseId: course.id, kind: 'practice', out: rs[0] ?? 0, inn: rs[1] ?? rs[0] ?? 1 }); saveRound(); enqueueRoundStart();
+    }
   }
   history.replaceState(null, '', `/round3d?round=${R.id}`);
-  setHoles();
+  setTimeout(() => tidy(), 3000); // 화면이 뜬 뒤 - 끝난 라운드·오래 안 연 코스 데이터 정리
+  if (!setHoles()) {
+    $('load').innerHTML = `<div style="text-align:center;padding:0 24px;max-width:290px;margin:0 auto">${NOT_DRAWN}<br><a class="link" href="/">JD Golf로 돌아가기</a></div>`;
+    return;
+  }
   if (R.kind === 'real') reconcileWithScore();
   bootEngine();
 }
@@ -561,6 +584,7 @@ function main(engine) {
     nextH: () => { keepLast(); const i = R.done.findIndex((d, j) => !d && j > R.hole); load(i < 0 ? R.done.findIndex((d) => !d) : i); },
     start: () => {
       const o = +$('c-f').value, i = +$('c-b').value;
+      if (!subReady(o) || !subReady(i)) return toast('아직 3D 홀을 다 그리지 않은 코스예요');
       keepLast();
       R = newRound({ courseId: course.id, kind: 'practice', out: o, inn: i });
       saveRound(); enqueueRoundStart(); flush(); setHoles();
