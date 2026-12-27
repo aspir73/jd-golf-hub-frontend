@@ -74,12 +74,15 @@ function spaced(pts, count) {
 /* ================= 코스와 홀 ================= */
 /** data: GET /api/course3d/:id 응답 { course, holes, overrides } */
 export function makeCourse(data) {
-  const holes = data.holes;
-  const lat0 = data.course.lat0 ?? holes.reduce((t, h) => t + h.line[0][1], 0) / holes.length;
+  // 홀은 idx 자리에 둔다(직접 그리는 중인 코스는 빈 자리가 있다). list는 있는 홀만
+  const list = data.holes.filter((h) => h.line?.length);
+  const holes = [];
+  list.forEach((h, i) => { holes[h.idx ?? i] = h; });
+  const lat0 = data.course.lat0 ?? list.reduce((t, h) => t + h.line[0][1], 0) / list.length;
   const geo = makeGeo(lat0);
-  const lon0 = holes[0].line[0][0];
+  const lon0 = list[0].line[0][0];
   const toM = (lon, lat) => [(lon - lon0) * geo.KX, (lat - lat0) * geo.KY];
-  const ALLV = holes.flatMap((h) => h.line.map((p) => [...toM(p[0], p[1]), p[2]]));
+  const ALLV = list.flatMap((h) => h.line.map((p) => [...toM(p[0], p[1]), p[2]]));
   const elevAt = (lon, lat) => {
     const [x, y] = toM(lon, lat);
     let a = 0, b = 0;
