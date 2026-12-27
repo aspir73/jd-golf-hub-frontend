@@ -8,13 +8,17 @@ const safeStorage = () => {
   try { return globalThis.localStorage; } catch { return null; }
 };
 
-export function jsonStore(storage = safeStorage()) {
+/** onFull: 저장공간이 꽉 차 쓰기가 실패하면 한 번 불러 자리를 비운 뒤 다시 써 본다 */
+export function jsonStore(storage = safeStorage(), { onFull } = {}) {
   return {
     get(k, fb = null) {
       try { const v = storage?.getItem(k); return v ? JSON.parse(v) : fb; } catch { return fb; }
     },
     set(k, v) {
-      try { storage?.setItem(k, JSON.stringify(v)); return true; } catch { return false; }
+      const s = JSON.stringify(v);
+      try { storage?.setItem(k, s); return true; } catch { /* 아래에서 정리 후 한 번 더 */ }
+      if (!onFull) return false;
+      try { onFull(); storage?.setItem(k, s); return true; } catch { return false; }
     },
     del(k) { try { storage?.removeItem(k); } catch { /* 무시 */ } },
   };
@@ -29,6 +33,8 @@ export function createOutbox({ store = jsonStore(), fetchImpl = (...a) => fetch(
   const failKey = key + '-failed';
   return {
     get count() { return items.length; },
+    /** 아직 서버로 못 보낸 것 + 서버가 거절해 기기에만 있는 것의 키(기기 정리에서 지키는 기준) */
+    pendingKeys() { return [...items.map((x) => x.k), ...(store.get(failKey, []) || []).map((x) => x.k)]; },
     has(prefix) { return items.some((x) => x.k.startsWith(prefix)); },
     enqueue(k, method, path, body) {
       const it = { k, method, path, body, t: Date.now() };
@@ -80,6 +86,7 @@ export async function apiGet(path, { fetchImpl = (...a) => fetch(...a), base = A
 /** 코스 데이터: 서버 → 실패하면 기기에 받아 둔 것 */
 export async function loadCourse(id, store = jsonStore()) {
   const ck = 'jd3d-course-' + id;
+  store.set(USED_KEY, { ...(store.get(USED_KEY, {}) || {}), [id]: Date.now() }); // 기기 정리: 최근에 연 코스부터 남긴다
   try {
     const data = await apiGet('/api/course3d/' + encodeURIComponent(id));
     store.set(ck, data);
@@ -89,6 +96,65 @@ export async function loadCourse(id, store = jsonStore()) {
     if (cached) return { data: cached, offline: true };
     throw e;
   }
+}
+
+/* ================= 기기 저장공간 정리 =================
+ * 폰 localStorage(사이트당 약 5MB, JD Golf 본 화면과 같이 씀)에 3D 코스 데이터와 끝난 라운드가 계속 쌓이지 않게 한다.
+ * 지우는 것은 모두 서버에 있는 것뿐이다: 라운드는 다시 열면 서버에서 복원(roundFromServer), 코스 데이터·보정값은 다시 받는다.
+ * 지키는 것: 지금 라운드, 서버로 아직 못 보낸(또는 서버가 거절한) 기록이 있는 라운드·보정값, 지난 기록 경로(jd3d-last-, 기기에만 있음).
+ */
+const USED_KEY = 'jd3d-used';
+const DAY = 86400000;
+
+/**
+ * 지울 키 목록을 정한다 - 순수 함수(테스트용).
+ * keys: 저장된 키 전체, get(key): 값 읽기, current: 지금 라운드 id, pending: 저장 대기열·실패 목록의 키('hole:<라운드>:3', 'ov:<코스>:5' …)
+ * full: 저장공간이 꽉 찬 경우 - 지켜야 할 것만 남기고 다 지운다
+ */
+export function planCleanup(keys, get, { now = Date.now(), current = '', pending = [], keepRounds = 10, roundDays = 30, keepCourses = 8, full = false } = {}) {
+  const busyRound = new Set(pending.filter((k) => !k.startsWith('ov:')).map((k) => k.split(':')[1]));
+  const busyCourse = new Set(pending.filter((k) => k.startsWith('ov:')).map((k) => k.split(':')[1]));
+  const del = [];
+
+  const rounds = keys.filter((k) => k.startsWith('jd3d-round-')).map((k) => {
+    const id = k.slice('jd3d-round-'.length), r = get(k) || {};
+    return { k, id, course: r.courseId, t: Date.parse(r.updatedAt || r.createdAt || '') || 0, keep: id === current || busyRound.has(id) };
+  }).sort((a, b) => b.t - a.t);
+  let n = 0;
+  const keptCourses = new Set();
+  for (const r of rounds) {
+    if (r.keep || (!full && n < keepRounds && now - r.t < roundDays * DAY)) { if (!r.keep) n++; keptCourses.add(r.course); continue; }
+    del.push(r.k);
+  }
+
+  const used = get(USED_KEY) || {};
+  const courses = keys.filter((k) => k.startsWith('jd3d-course-')).map((k) => k.slice('jd3d-course-'.length))
+    .sort((a, b) => (used[b] || 0) - (used[a] || 0));
+  let m = 0;
+  for (const c of courses) {
+    // 남은 라운드의 코스는 신호가 없을 때도 이어 칠 수 있게 남긴다
+    if (keptCourses.has(c) || (!full && m++ < keepCourses)) continue;
+    del.push('jd3d-course-' + c);
+    if (!busyCourse.has(c) && keys.includes('jd3d-ov-' + c)) del.push('jd3d-ov-' + c);
+  }
+  return del;
+}
+
+/** 실제로 지운다. 지운 키 개수와 대략의 크기(글자 수)를 돌려준다 */
+export function cleanupStorage(opts = {}, storage = safeStorage()) {
+  if (!storage) return { removed: 0, chars: 0 };
+  const keys = [];
+  for (let i = 0; i < storage.length; i++) { const k = storage.key(i); if (k && k.startsWith('jd3d-')) keys.push(k); }
+  const get = (k) => { try { return JSON.parse(storage.getItem(k)); } catch { return null; } };
+  const del = planCleanup(keys, get, opts);
+  let chars = 0;
+  for (const k of del) { chars += (storage.getItem(k) || '').length; storage.removeItem(k); }
+  if (del.length) {
+    const used = get(USED_KEY) || {};
+    for (const k of del) if (k.startsWith('jd3d-course-')) delete used[k.slice('jd3d-course-'.length)];
+    try { storage.setItem(USED_KEY, JSON.stringify(used)); } catch { /* 무시 */ }
+  }
+  return { removed: del.length, chars };
 }
 
 export async function loadClubBag(store = jsonStore()) {

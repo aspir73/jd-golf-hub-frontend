@@ -4,7 +4,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import * as K from '../round3d/calc.js';
-import { createOutbox, chooseEngine, APP_ORIGIN } from '../round3d/data.js';
+import { createOutbox, chooseEngine, APP_ORIGIN, planCleanup, jsonStore } from '../round3d/data.js';
 
 const data = JSON.parse(readFileSync(new URL('./fixtures/yptpc.json', import.meta.url), 'utf8'));
 const course = K.makeCourse(data);
@@ -173,4 +173,44 @@ test('직접 그리는 중인 코스: 홀이 빠져 있어도 있는 홀은 idx 
   assert.equal(H.par, data.holes[12].par);
   assert.equal(K.lieAt(H, H.px, H.pf), 'green');
   assert.ok(H.oth.every((o) => o && o.l.length), '다른 홀 목록에 빈 자리가 없다');
+});
+
+test('기기 정리: 서버에 있는 끝난 라운드·오래 안 연 코스만 지우고, 지금 라운드·안 보낸 기록은 지킨다', () => {
+  const now = Date.parse('2026-12-27T00:00:00Z'), day = 86400000, iso = (d) => new Date(now - d * day).toISOString();
+  const db = { 'jd3d-used': {} };
+  for (let i = 0; i < 14; i++) db[`jd3d-round-r${i}`] = { courseId: `c${i}`, updatedAt: iso(i) }; // r0이 가장 최근
+  db['jd3d-round-old'] = { courseId: 'cOld', updatedAt: iso(40) };
+  db['jd3d-round-cur'] = { courseId: 'cCur', updatedAt: iso(90) };
+  db['jd3d-round-unsent'] = { courseId: 'cUnsent', updatedAt: iso(100) };
+  for (let i = 0; i < 20; i++) { db[`jd3d-course-x${i}`] = {}; db['jd3d-used'][`x${i}`] = now - i * day; }
+  for (const c of ['c0', 'c13', 'cCur', 'cUnsent', 'cOld']) db['jd3d-course-' + c] = {};
+  db['jd3d-ov-x19'] = {}; db['jd3d-ov-x18'] = {}; db['jd3d-last-x19'] = {};
+  const keys = Object.keys(db), get = (k) => db[k];
+  const del = new Set(planCleanup(keys, get, { now, current: 'cur', pending: ['hole:unsent:3', 'ov:x18:2'] }));
+  // 라운드: 최근 10개(r0~r9) 남김, r10~r13·30일 넘은 old 지움, 지금 라운드와 안 보낸 라운드는 오래돼도 남김
+  for (let i = 0; i < 10; i++) assert.ok(!del.has(`jd3d-round-r${i}`));
+  for (let i = 10; i < 14; i++) assert.ok(del.has(`jd3d-round-r${i}`));
+  assert.ok(del.has('jd3d-round-old'));
+  assert.ok(!del.has('jd3d-round-cur') && !del.has('jd3d-round-unsent'));
+  // 코스: 남은 라운드의 코스는 남기고, 나머지는 최근 8개만
+  for (const c of ['c0', 'cCur', 'cUnsent']) assert.ok(!del.has('jd3d-course-' + c));
+  assert.ok(del.has('jd3d-course-c13') && del.has('jd3d-course-cOld'));
+  for (let i = 0; i < 8; i++) assert.ok(!del.has(`jd3d-course-x${i}`));
+  for (let i = 8; i < 20; i++) assert.ok(del.has(`jd3d-course-x${i}`));
+  // 보정값: 서버에 보낸 것만 코스와 같이 지움, 지난 기록 경로(기기에만 있음)는 안 지움
+  assert.ok(del.has('jd3d-ov-x19') && !del.has('jd3d-ov-x18') && !del.has('jd3d-last-x19'));
+  // 꽉 찬 경우: 지켜야 할 것만 남김
+  const full = new Set(planCleanup(keys, get, { now, current: 'cur', pending: ['hole:unsent:3'], full: true }));
+  assert.ok(full.has('jd3d-round-r0') && full.has('jd3d-course-x0'));
+  assert.ok(!full.has('jd3d-round-cur') && !full.has('jd3d-round-unsent') && !full.has('jd3d-course-cCur') && !full.has('jd3d-course-cUnsent'));
+});
+
+test('기기 정리: 저장공간이 꽉 차 쓰기가 실패하면 정리 후 한 번 더 쓴다', () => {
+  let room = false, cleaned = 0;
+  const mem = new Map();
+  const storage = { getItem: (k) => mem.get(k) ?? null, setItem: (k, v) => { if (!room) throw new Error('QuotaExceededError'); mem.set(k, v); }, removeItem: (k) => mem.delete(k) };
+  const st = jsonStore(storage, { onFull: () => { cleaned++; room = true; } });
+  assert.equal(st.set('a', { x: 1 }), true);
+  assert.equal(cleaned, 1);
+  assert.deepEqual(st.get('a'), { x: 1 });
 });
